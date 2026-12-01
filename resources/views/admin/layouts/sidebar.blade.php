@@ -43,7 +43,7 @@
                     </a>
                 </li>
 
-                @if(hasPermission('view_client') || hasPermission('view_pathway') || hasPermission('view_onboarding_master'))
+                @if(hasPermission('view_client') || hasPermission('view_pathway') || hasPermission('view_onboarding_master') || hasPermission('view_broadcast_notification'))
                 <li class="sub-category">
                    <h3>Coaching</h3>
                 </li>
@@ -75,6 +75,16 @@
                     <a class="side-menu__item has-link {{ $currentController === 'OnboardingMasterController' ? 'active' : '' }}" href="{{ route('admin.onboarding-masters.index') }}">
                         <i class="side-menu__icon fe fe-check-square"></i>
                         <span class="side-menu__label">Onboarding Masters</span>
+                    </a>
+                </li>
+                @endif
+
+                <!-- Broadcast Notifications -->
+                @if(hasPermission('view_broadcast_notification'))
+                <li class="slide {{ $currentController === 'BroadcastNotificationController' ? 'is-expanded active' : '' }}">
+                    <a class="side-menu__item has-link {{ $currentController === 'BroadcastNotificationController' ? 'active' : '' }}" href="{{ route('admin.broadcast-notifications.index') }}">
+                        <i class="side-menu__icon fe fe-bell"></i>
+                        <span class="side-menu__label">Notifications</span>
                     </a>
                 </li>
                 @endif

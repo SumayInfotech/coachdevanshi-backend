@@ -93,3 +93,9 @@ function AppNotification(){
 function ChatMessage(){
     return app(\App\Models\ChatMessage::class);
 }
+function BroadcastNotification(){
+    return app(\App\Models\BroadcastNotification::class);
+}
+function PlanPayment(){
+    return app(\App\Models\PlanPayment::class);
+}

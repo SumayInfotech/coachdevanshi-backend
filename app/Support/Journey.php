@@ -166,6 +166,64 @@ class Journey
             'is_recorded_today' => $latest['date'] === self::today($user)->toDateString(),
             'change'      => $change,
             'trend'       => is_null($change) ? null : ($change > 0 ? 'gained' : ($change < 0 ? 'lost' : 'same')),
+        ] + self::dailyWeightSignal($user);
+    }
+
+    /**
+     * Up/down arrow for the weight card: the latest daily check-in weight vs the previous daily
+     * check-in weight (any earlier day, not only yesterday). Null when there are fewer than two
+     * daily weights or their units differ.
+     */
+    public static function dailyWeightSignal($user): array
+    {
+        $rows = DailyCheckin()->where('user_uuid', $user->uuid)->whereNotNull('weight')
+            ->orderByDesc('record_date')->limit(2)->get(['record_date', 'weight', 'weight_unit']);
+
+        [$latest, $previous] = [$rows->get(0), $rows->get(1)];
+        $change = $latest && $previous && $latest->weight_unit === $previous->weight_unit
+            ? round((float) $latest->weight - (float) $previous->weight, 2)
+            : null;
+
+        return [
+            'signal'                => is_null($change) ? null : ($change > 0 ? 'up' : ($change < 0 ? 'down' : 'same')),
+            'daily_change'          => $change,
+            'previous_daily_weight' => is_null($change) ? null : (float) $previous->weight,
+            'previous_daily_date'   => is_null($change) ? null : $previous->record_date->toDateString(),
+        ];
+    }
+
+    /**
+     * Weekly-data reminder cycle. Cycles of `tracking.weekly_cycle_days` (15) days start on the start date
+     * of the client's running plan, or on their joining date when no plan is running. The reminder goes out
+     * on day `tracking.weekly_cycle_reminder_day` (12) of each cycle if no weekly check-in was saved in that
+     * cycle yet. Example: plan starts on the 1st -> reminders on the 12th and the 27th (cycle 16th-30th), ...
+     */
+    public static function weeklyReminderCycle($user): array
+    {
+        $timezone = self::timezone($user);
+        $today = self::today($user);
+
+        $plan = UserPlan()->active()->where('user_uuid', $user->uuid)
+            ->whereDate('start_date', '<=', $today->toDateString())
+            ->latest('start_date')->first();
+        $anchor = $plan
+            ? CarbonImmutable::parse($plan->start_date->toDateString(), $timezone)
+            : CarbonImmutable::parse($user->created_at)->setTimezone($timezone)->startOfDay();
+
+        $length = max(1, (int) config('tracking.weekly_cycle_days', 15));
+        $reminderDay = min($length, max(1, (int) config('tracking.weekly_cycle_reminder_day', 12)));
+        $elapsed = max(0, (int) $anchor->diffInDays($today));
+        $cycleStart = $anchor->addDays(intdiv($elapsed, $length) * $length);
+
+        return [
+            'anchor'          => $plan ? 'plan' : 'joined',
+            'anchor_date'     => $anchor->toDateString(),
+            'plan_uuid'       => $plan?->uuid,
+            'cycle_number'    => intdiv($elapsed, $length) + 1,
+            'cycle_start'     => $cycleStart->toDateString(),
+            'cycle_end'       => $cycleStart->addDays($length - 1)->toDateString(),
+            'reminder_date'   => $cycleStart->addDays($reminderDay - 1)->toDateString(),
+            'is_reminder_day' => $elapsed % $length === $reminderDay - 1,
         ];
     }
 

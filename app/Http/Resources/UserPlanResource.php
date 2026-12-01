@@ -25,6 +25,17 @@ class UserPlanResource extends JsonResource
             'progress_percent' => $this->progress_percent,
             'status'           => $this->status,
             'show_renewal_cta' => $this->status === 'Active' && $this->days_left <= $threshold,
+            // Pricing & payments (payments are recorded by the coach; paid counts only status Paid)
+            'currency'           => $this->currency,
+            'currency_symbol'    => $this->currency_symbol,
+            'total_amount'       => is_null($this->total_amount) ? null : (float) $this->total_amount,
+            'amount_paid'        => $this->amount_paid,
+            'balance_due'        => $this->balance_due,
+            'total_amount_label' => $this->formatMoney($this->total_amount),
+            'amount_paid_label'  => $this->formatMoney($this->amount_paid),
+            'balance_due_label'  => $this->formatMoney($this->balance_due),
+            'payment_status'     => $this->payment_status,
+            'payments'           => PlanPaymentResource::collection($this->whenLoaded('payments')),
         ];
     }
 }

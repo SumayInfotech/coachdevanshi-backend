@@ -328,8 +328,9 @@ if (!function_exists('sendNotification')) {
     /**
      * Send an FCM push to one or more device tokens. Returns the FCM responses, or false when nothing was sent.
      * Tokens FCM reports as no longer valid are removed from user_fcm_tokens.
+     * $image: optional public image URL shown as a big picture (Android) / rich attachment (iOS).
      */
-    function sendNotification($tokens, $title, $body, $data = [])
+    function sendNotification($tokens, $title, $body, $data = [], ?string $image = null)
     {
         $tokens = array_values(array_unique(array_filter((array) $tokens)));
         if (empty($tokens)) {
@@ -364,6 +365,11 @@ if (!function_exists('sendNotification')) {
                     ],
                 ],
             ];
+            if ($image) {
+                $message['message']['notification']['image'] = $image;
+                $message['message']['apns']['payload']['aps']['mutable-content'] = 1;
+                $message['message']['apns']['fcm_options'] = ['image' => $image];
+            }
 
             try {
                 $response = \Illuminate\Support\Facades\Http::withToken($accessToken)->timeout(15)->post($url, $message);
@@ -527,7 +533,7 @@ if (!function_exists('notifyUser')) {
     /**
      * Store an in-app notification and push it to the user's devices.
      * $options: badge, action, data (array), dedupe_key (skip if already sent), push (bool, default true),
-     *           store (bool, default true - false only pushes, e.g. chat messages)
+     *           store (bool, default true - false only pushes, e.g. chat messages), image (public URL for the push)
      */
     function notifyUser($user, string $type, string $title, ?string $body = null, array $options = [])
     {
@@ -560,7 +566,7 @@ if (!function_exists('notifyUser')) {
                     'notification_uuid' => (string) $notification->uuid,
                 ]))->map(fn ($v) => is_scalar($v) ? (string) $v : json_encode($v))->all();
 
-                sendNotification($tokens, $title, (string) $body, $payload);
+                sendNotification($tokens, $title, (string) $body, $payload, $options['image'] ?? null);
             } catch (\Throwable $e) {
                 Log::error('Push notification failed: ' . $e->getMessage(), ['user_uuid' => $user->uuid, 'type' => $type]);
             }
@@ -613,5 +619,19 @@ if (!function_exists('filesPayload')) {
             fn ($path) => ['path' => $path, 'url' => getFileUrl($path)],
             array_filter((array) $paths)
         ));
+    }
+}
+
+if (!function_exists('formatMoney')) {
+    /**
+     * "₹15,000.00" style label for plan amounts and payments (symbols in config/payments.php).
+     */
+    function formatMoney($amount, ?string $currency = null): string
+    {
+        $currency = $currency ?: config('payments.default_currency', 'INR');
+        $symbol = config('payments.currencies.' . $currency, $currency . ' ');
+        $amount = (float) $amount;
+
+        return ($amount < 0 ? '-' : '') . $symbol . number_format(abs($amount), 2);
     }
 }

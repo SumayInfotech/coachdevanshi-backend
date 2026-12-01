@@ -76,4 +76,15 @@ return [
     'weekly_reminder_hour'      => env('WEEKLY_REMINDER_HOUR', 9),
     'weekly_followup_hour'      => env('WEEKLY_FOLLOWUP_HOUR', 19),
     'plan_expiry_reminder_days' => [14, 7, 1],
+
+    // Fixed-time check-in reminders (app:send-daily-checkin-reminders / app:send-weekly-checkin-reminders)
+    'reminder_timezone'         => env('REMINDER_TIMEZONE', 'Asia/Kolkata'),
+    'daily_reminder_time'       => env('DAILY_REMINDER_TIME', '21:00'),   // no daily check-in today
+    'weekly_reminder_time'      => env('WEEKLY_REMINDER_TIME', '09:00'),  // weekly data missing in the current cycle
+    'weekly_cycle_days'         => (int) env('WEEKLY_CYCLE_DAYS', 15),    // cycles start on the plan start date (or joining date)
+    'weekly_cycle_reminder_day' => (int) env('WEEKLY_CYCLE_REMINDER_DAY', 12), // remind on this day of each cycle
+
+    // The hourly app:send-checkin-reminders used to send its own micro (daily) and weekly-day reminders.
+    // The two jobs above replace them; set to true to bring the old ones back.
+    'legacy_checkin_reminders'  => (bool) env('LEGACY_CHECKIN_REMINDERS', false),
 ];

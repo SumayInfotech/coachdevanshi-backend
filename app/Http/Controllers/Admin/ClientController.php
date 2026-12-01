@@ -6,6 +6,7 @@ use App\DataTables\ClientDataTable;
 use App\Http\Controllers\Controller;
 use App\Models\ChatMessage;
 use App\Models\CoachNote;
+use App\Models\PlanPayment;
 use App\Models\PlanRenewalRequest;
 use App\Models\User;
 use App\Models\UserPlan;
@@ -26,18 +27,24 @@ class ClientController extends Controller
     private $viewPermission;
     private $editPermission;
     private $chatPermission;
+    private $viewPaymentPermission;
 
     public function __construct()
     {
         $this->viewPermission = hasPermission('view_client');
         $this->editPermission = hasPermission('edit_client');
         $this->chatPermission = hasPermission('chat_client');
+        $this->viewPaymentPermission = hasPermission('view_payment');
 
         view()->share([
             'viewPrefix'     => $this->viewPrefix,
             'routePrefix'    => $this->routePrefix,
             'editPermission' => $this->editPermission,
             'chatPermission' => $this->chatPermission,
+            'viewPaymentPermission'   => $this->viewPaymentPermission,
+            'addPaymentPermission'    => hasPermission('add_payment'),
+            'editPaymentPermission'   => hasPermission('edit_payment'),
+            'deletePaymentPermission' => hasPermission('delete_payment'),
         ]);
     }
 
@@ -50,6 +57,102 @@ class ClientController extends Controller
         return $dataTable->render($this->viewPrefix . '.index', [
             'pathways' => Pathway()->orderBy('sort_order')->pluck('title', 'uuid'),
         ]);
+    }
+
+    /**
+     * CSV of the clients matching the list filters (pathway, onboarding, attention, status, plan_status, search).
+     * Payment columns are included only for admins with view_payment.
+     */
+    public function export(Request $request)
+    {
+        if (!$this->viewPermission) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $filters = $request->only('status', 'pathway_uuid', 'onboarding', 'attention', 'plan_status', 'search') + ['export' => true];
+        $query = ClientDataTable::applyFilters(
+            User::customer()->with(['pathway', 'activePlan', 'latestPlan', 'state'])->withCount([
+                'onboardingChapters as completed_chapters' => fn ($q) => $q->where('status', 'completed'),
+                'renewalRequests as pending_renewals'      => fn ($q) => $q->where('status', 'Pending'),
+                'chatMessages as unread_messages'          => fn ($q) => $q->where('sender_type', 'client')->whereNull('read_at'),
+            ]),
+            $filters
+        )->orderByDesc('created_at');
+
+        $withPayments = $this->viewPaymentPermission;
+        $totalChapters = count(config('onboarding.chapters'));
+        $count = (clone $query)->count();
+
+        activity_log(log: 'Client', event: 'exported', properties: ['filters' => array_filter($request->only('status', 'pathway_uuid', 'onboarding', 'attention', 'plan_status', 'search')), 'rows' => $count]);
+
+        $headings = ['First name', 'Last name', 'Email', 'Phone code', 'Mobile', 'Account status', 'Pathway', 'Onboarding',
+            'Plan', 'Plan status', 'Plan start', 'Plan end', 'Days left'];
+        if ($withPayments) {
+            array_push($headings, 'Currency', 'Plan amount', 'Paid', 'Balance due');
+        }
+        array_push($headings, 'Renewal requested', 'Unread messages', 'City', 'State', 'Country', 'Time zone', 'Joined');
+
+        return response()->streamDownload(function () use ($query, $headings, $withPayments, $totalChapters) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows names and ₹ correctly
+            fputcsv($out, $headings);
+
+            $query->lazy(500)->each(function ($client) use ($out, $withPayments, $totalChapters) {
+                $plan = $client->activePlan ?? $client->latestPlan;
+                if ($plan && $withPayments) {
+                    $plan->loadSum(['payments as paid_total' => fn ($q) => $q->where('status', 'Paid')], 'amount');
+                }
+
+                $row = [
+                    $client->name,
+                    $client->last_name,
+                    $client->email,
+                    $client->phone_code,
+                    $client->mobile,
+                    $client->status,
+                    $client->pathway->title ?? '',
+                    $client->is_onboarding_completed ? 'Completed' : $client->completed_chapters . ' / ' . $totalChapters,
+                    $plan->title ?? '',
+                    ClientDataTable::planStatusLabel($plan?->status),
+                    $plan?->start_date->toDateString() ?? '',
+                    $plan?->end_date->toDateString() ?? '',
+                    $plan && $plan->status === 'Active' ? $plan->days_left : '',
+                ];
+                if ($withPayments) {
+                    array_push($row,
+                        $plan->currency ?? '',
+                        $plan?->total_amount ?? '',
+                        $plan ? number_format($plan->amount_paid, 2, '.', '') : '',
+                        $plan && !is_null($plan->balance_due) ? number_format($plan->balance_due, 2, '.', '') : ''
+                    );
+                }
+                array_push($row,
+                    $client->pending_renewals ? 'Yes' : 'No',
+                    (int) $client->unread_messages,
+                    $client->city_name,
+                    $client->state?->name,
+                    $client->country_name,
+                    $client->timezone,
+                    $client->created_at->toDateString()
+                );
+
+                fputcsv($out, array_map(fn ($value) => self::csvSafe($value), $row));
+            });
+
+            fclose($out);
+        }, 'clients-' . now()->format('Y-m-d-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Stops spreadsheet formula injection from client-entered text (=, +, -, @ at the start).
+     */
+    private static function csvSafe($value)
+    {
+        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) && !is_numeric($value)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     public function show($uuid)
@@ -92,7 +195,10 @@ class ClientController extends Controller
             'client'        => $client,
             'chapters'      => $chapters,
             'protocols'     => $protocols,
-            'plans'         => UserPlan::with('pathway')->where('user_uuid', $client->uuid)->latest('end_date')->get(),
+            'plans'         => UserPlan::with('pathway')->withPaymentTotals()->where('user_uuid', $client->uuid)->latest('end_date')->get(),
+            'payments'      => $this->viewPaymentPermission
+                ? PlanPayment::with(['plan', 'createdBy'])->where('user_uuid', $client->uuid)->latest('payment_date')->latest('id')->get()
+                : collect(),
             'renewals'      => PlanRenewalRequest::where('user_uuid', $client->uuid)->latest()->get(),
             'notes'         => CoachNote::with('coach')->where('user_uuid', $client->uuid)->latest()->get(),
             'dailyCheckins' => DailyCheckin()->where('user_uuid', $client->uuid)->latest('record_date')->limit(60)->get(),
@@ -124,6 +230,8 @@ class ClientController extends Controller
             'duration_months' => ['required_without:end_date', 'nullable', 'integer', 'between:1,24'],
             'start_date'      => ['required', 'date'],
             'end_date'        => ['nullable', 'date', 'after:start_date'],
+            'total_amount'    => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'currency'        => ['nullable', Rule::in(array_keys(config('payments.currencies')))],
             'notes'           => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -137,6 +245,8 @@ class ClientController extends Controller
             'duration_months' => $request->duration_months ?: null,
             'start_date'      => $start->toDateString(),
             'end_date'        => $end->toDateString(),
+            'total_amount'    => $request->filled('total_amount') ? $request->total_amount : null,
+            'currency'        => $request->currency ?: config('payments.default_currency'),
             'status'          => 'Active',
             'notes'           => $request->notes,
             'created_by_uuid' => auth()->user()->uuid,
@@ -151,7 +261,7 @@ class ClientController extends Controller
             ['action' => 'plan', 'data' => ['plan_uuid' => $plan->uuid]]
         );
 
-        activity_log(log: 'Client', event: 'plan_assigned', subject: $plan, properties: ['client' => $client->uuid, 'end_date' => $plan->end_date->toDateString()]);
+        activity_log(log: 'Client', event: 'plan_assigned', subject: $plan, properties: ['client' => $client->uuid, 'end_date' => $plan->end_date->toDateString(), 'total_amount' => $plan->total_amount, 'currency' => $plan->currency]);
 
         return redirect()->to(route($this->routePrefix . '.show', $client->uuid) . '#tab-plan')->with('success', 'Plan assigned successfully.');
     }
@@ -168,11 +278,16 @@ class ClientController extends Controller
             'start_date'      => ['sometimes', 'required', 'date'],
             'end_date'        => ['sometimes', 'required', 'date', 'after_or_equal:' . ($request->start_date ?: $plan->start_date->toDateString())],
             'status'          => ['sometimes', 'required', 'in:Active,Expired,Cancelled'],
+            'total_amount'    => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'currency'        => ['sometimes', 'required', Rule::in(array_keys(config('payments.currencies')))],
             'notes'           => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $old = $plan->only('title', 'pathway_uuid', 'start_date', 'end_date', 'status', 'notes');
-        $data = $request->only('title', 'start_date', 'end_date', 'status');
+        $old = $plan->only('title', 'pathway_uuid', 'start_date', 'end_date', 'status', 'total_amount', 'currency', 'notes');
+        $data = $request->only('title', 'start_date', 'end_date', 'status', 'currency');
+        if ($request->has('total_amount')) {
+            $data['total_amount'] = $request->filled('total_amount') ? $request->total_amount : null;
+        }
         if ($request->has('pathway_uuid')) {
             $data['pathway_uuid'] = $request->pathway_uuid ?: $plan->pathway_uuid;
         }

@@ -1254,6 +1254,13 @@
                                     "        pm.expect(json.data.today_overview).to.have.property(\"weight\");",
                                     "        pm.expect(json.data.checkins.micro).to.have.property(\"status\");",
                                     "    });",
+                                    "    pm.test(\"weight card carries the daily up/down signal\", function () {",
+                                    "        var weight = json.data.today_overview.weight;",
+                                    "        if (weight) {",
+                                    "            pm.expect(weight).to.include.keys(\"signal\", \"daily_change\", \"previous_daily_weight\", \"previous_daily_date\");",
+                                    "            pm.expect([null, \"up\", \"down\", \"same\"]).to.include(weight.signal);",
+                                    "        }",
+                                    "    });",
                                     "}"
                                 ],
                                 "type": "text/javascript"
@@ -1290,7 +1297,7 @@
                                 "dashboard"
                             ]
                         },
-                        "description": "Greeting, plan validity card (days_left, progress_percent, show_renewal_cta), latest coach note, today's overview (steps from health sync, weight card: latest entry with change since the previous one; before any check-in it shows the onboarding chapter 2 weight (source: onboarding), is_recorded_today drives the Add Now button), micro / weekly / baseline check-in status, calendar strip (current week), onboarding & pathway status, unread notification and chat counts."
+                        "description": "Greeting, plan validity card (days_left, progress_percent, show_renewal_cta), latest coach note, today's overview (steps from health sync, weight card: latest entry with change since the previous one; before any check-in it shows the onboarding chapter 2 weight (source: onboarding), is_recorded_today drives the Add Now button; signal = up | down | same | null compares the latest daily check-in weight with the previous daily check-in weight, with daily_change, previous_daily_weight and previous_daily_date), micro / weekly / baseline check-in status, calendar strip (current week), onboarding & pathway status, unread notification and chat counts."
                     },
                     "response": []
                 },
@@ -2766,7 +2773,7 @@
         },
         {
             "name": "8. Plan & Coach Notes",
-            "description": "Plans are assigned by the coach in the admin panel. Renewal is coach assisted (no payment).",
+            "description": "Plans are assigned by the coach in the admin panel. Renewal is coach assisted. There is no in-app purchase: the coach sets each plan's total amount and records payments manually; the plan and payment history requests are read-only.",
             "item": [
                 {
                     "name": "Plan Details",
@@ -2951,6 +2958,300 @@
                             ]
                         },
                         "description": "Notes written by the coach (the latest is also on the dashboard)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Plan Purchase History",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"HTTP 200 with {success, message, data}\", function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "    pm.expect(pm.response.json()).to.have.property(\"success\");",
+                                    "});",
+                                    "pm.test(\"success is true\", function () {",
+                                    "    pm.expect(pm.response.json().success, pm.response.json().message).to.eql(true);",
+                                    "});",
+                                    "var json = pm.response.json();",
+                                    "if (json.success) {",
+                                    "    pm.test(\"plans have payment summary\", function () {",
+                                    "        pm.expect(json.data).to.have.property(\"plans\");",
+                                    "        pm.expect(json.data).to.have.property(\"meta\");",
+                                    "        json.data.plans.forEach(function (p) {",
+                                    "            pm.expect(p).to.include.keys(\"total_amount\", \"amount_paid\", \"balance_due\", \"payment_status\", \"currency\");",
+                                    "        });",
+                                    "    });",
+                                    "    try { var v = json.data.plans[0].uuid; if (v) { pm.collectionVariables.set(\"plan_uuid\", v); } } catch (e) {}",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{auth_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/plans?per_page=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "plans"
+                            ],
+                            "query": [
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                }
+                            ]
+                        },
+                        "description": "Every plan the coach assigned, newest first (paginated, optional status=Active|Expired|Cancelled). Each plan has total_amount, currency, amount_paid, balance_due (total minus Paid payments), the *_label strings and payment_status (not_set | unpaid | partial | paid)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Plan Detail with Payments",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "if (!pm.collectionVariables.get(\"plan_uuid\")) {",
+                                    "    console.log(\"Plan Detail with Payments skipped: plan_uuid is empty (run the request that sets it first)\");",
+                                    "    pm.execution.skipRequest();",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"HTTP 200 with {success, message, data}\", function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "    pm.expect(pm.response.json()).to.have.property(\"success\");",
+                                    "});",
+                                    "pm.test(\"success is true\", function () {",
+                                    "    pm.expect(pm.response.json().success, pm.response.json().message).to.eql(true);",
+                                    "});",
+                                    "var json = pm.response.json();",
+                                    "if (json.success) {",
+                                    "    pm.test(\"plan has payments\", function () {",
+                                    "        pm.expect(json.data.plan.uuid).to.eql(pm.collectionVariables.get(\"plan_uuid\"));",
+                                    "        pm.expect(json.data.plan.payments).to.be.an(\"array\");",
+                                    "    });",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{auth_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/plans/{{plan_uuid}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "plans",
+                                "{{plan_uuid}}"
+                            ]
+                        },
+                        "description": "One plan with its payment summary and every payment recorded against it (data.plan.payments). 404 for a plan that is not yours."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Payment History",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"HTTP 200 with {success, message, data}\", function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "    pm.expect(pm.response.json()).to.have.property(\"success\");",
+                                    "});",
+                                    "pm.test(\"success is true\", function () {",
+                                    "    pm.expect(pm.response.json().success, pm.response.json().message).to.eql(true);",
+                                    "});",
+                                    "var json = pm.response.json();",
+                                    "if (json.success) {",
+                                    "    pm.test(\"payments list with meta\", function () {",
+                                    "        pm.expect(json.data.payments).to.be.an(\"array\");",
+                                    "        pm.expect(json.data).to.have.property(\"meta\");",
+                                    "        json.data.payments.forEach(function (p) {",
+                                    "            pm.expect(p).to.include.keys(\"amount\", \"amount_label\", \"payment_date\", \"payment_method_label\", \"transaction_id\", \"status\");",
+                                    "        });",
+                                    "    });",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{auth_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments?per_page=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments"
+                            ],
+                            "query": [
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                }
+                            ]
+                        },
+                        "description": "Payments the coach recorded, newest first (paginated). Optional plan_uuid and status=Paid|Pending|Failed|Refunded. Only Paid payments count towards amount_paid. data.plan is null unless plan_uuid is sent."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Payment History for a Plan",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "exec": [
+                                    "if (!pm.collectionVariables.get(\"plan_uuid\")) {",
+                                    "    console.log(\"Payment History for a Plan skipped: plan_uuid is empty (run the request that sets it first)\");",
+                                    "    pm.execution.skipRequest();",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "pm.test(\"HTTP 200 with {success, message, data}\", function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "    pm.expect(pm.response.json()).to.have.property(\"success\");",
+                                    "});",
+                                    "pm.test(\"success is true\", function () {",
+                                    "    pm.expect(pm.response.json().success, pm.response.json().message).to.eql(true);",
+                                    "});",
+                                    "var json = pm.response.json();",
+                                    "if (json.success) {",
+                                    "    pm.test(\"plan summary included\", function () {",
+                                    "        pm.expect(json.data.plan.uuid).to.eql(pm.collectionVariables.get(\"plan_uuid\"));",
+                                    "        json.data.payments.forEach(function (p) { pm.expect(p.plan.uuid).to.eql(json.data.plan.uuid); });",
+                                    "    });",
+                                    "}"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{auth_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/payments?plan_uuid={{plan_uuid}}&per_page=10",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "payments"
+                            ],
+                            "query": [
+                                {
+                                    "key": "plan_uuid",
+                                    "value": "{{plan_uuid}}"
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "10"
+                                }
+                            ]
+                        },
+                        "description": "Payments of one plan, plus that plan's summary in data.plan (total, paid, balance)."
                     },
                     "response": []
                 }
@@ -5487,6 +5788,11 @@
         },
         {
             "key": "pathway_uuid",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "plan_uuid",
             "value": "",
             "type": "string"
         },

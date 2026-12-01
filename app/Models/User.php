@@ -139,6 +139,14 @@ class User extends Authenticatable
             ->ofMany(['end_date' => 'max'], fn ($query) => $query->where('status', 'Active'));
     }
 
+    /**
+     * Most recent plan whatever its status (shown when the client has no active plan).
+     */
+    public function latestPlan()
+    {
+        return $this->hasOne(UserPlan::class, 'user_uuid', 'uuid')->ofMany(['end_date' => 'max', 'id' => 'max']);
+    }
+
     public function coachNotes()
     {
         return $this->hasMany(CoachNote::class, 'user_uuid', 'uuid');

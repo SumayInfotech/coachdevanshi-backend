@@ -217,6 +217,14 @@
         </script>
     @endif
 
+    @if (session('error'))
+        <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            showToast('error', @json(session('error')));
+        });
+        </script>
+    @endif
+
     @if (session()->has('language_changed_success'))
         <script>
         document.addEventListener('DOMContentLoaded', function () {

@@ -26,6 +26,11 @@ return [
     'sidebar_light_toggle'=> 'Logo della barra laterale (Modalità Chiara – Icona)',
 
     'save' => 'Salva Impostazioni',
+    // App Section
+    'app_settings'         => 'Impostazioni App',
+    'dashboard_quote'      => 'Citazione della Schermata Home',
+    'dashboard_quote_help' => "Mostrata in cima alla schermata home dell'app. Lascia vuoto per usare la citazione predefinita.",
+
     // SMTP Section
     'smtp_settings'        => 'Impostazioni SMTP',
 

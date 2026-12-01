@@ -124,6 +124,9 @@
         <div class="card-header border-bottom p-0">
             <ul class="nav nav-tabs border-0 px-3 pt-2" role="tablist" id="clientTabs">
                 <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-plan" role="tab">Plan &amp; Notes</a></li>
+                @if($viewPaymentPermission)
+                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-payments" role="tab">{{ __('payments.tab') }}</a></li>
+                @endif
                 <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-onboarding" role="tab">Onboarding</a></li>
                 <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-protocol" role="tab">Pathway Protocol</a></li>
                 <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-daily" role="tab">Daily Check-ins</a></li>
@@ -145,13 +148,27 @@
                             <h5 class="mb-3">Plans</h5>
                             <div class="table-responsive">
                                 <table class="table table-bordered align-middle">
-                                    <thead class="bg-light"><tr><th>Plan</th><th>Start</th><th>End</th><th>Days left</th><th>Status</th>@if($editPermission)<th></th>@endif</tr></thead>
+                                    <thead class="bg-light"><tr><th>Plan</th><th>Start</th><th>End</th><th>{{ __('payments.amount') }}</th><th>Days left</th><th>Status</th>@if($editPermission)<th></th>@endif</tr></thead>
                                     <tbody>
                                     @forelse($plans as $plan)
                                         <tr>
                                             <td>{{ $plan->title }}<div class="small text-muted">{{ $plan->pathway->title ?? '' }}{{ $plan->duration_months ? ' · ' . $plan->duration_months . 'M' : '' }}</div></td>
-                                            <td>{{ $plan->start_date->format('d M Y') }}</td>
-                                            <td>{{ $plan->end_date->format('d M Y') }}</td>
+                                            <td class="text-nowrap">{{ $plan->start_date->format('d M Y') }}</td>
+                                            <td class="text-nowrap">{{ $plan->end_date->format('d M Y') }}</td>
+                                            <td class="text-nowrap">
+                                                @if(is_null($plan->total_amount))
+                                                    <span class="text-muted">{{ __('payments.not_set') }}</span>
+                                                @else
+                                                    {{ $plan->formatMoney($plan->total_amount) }}
+                                                    @if($viewPaymentPermission)
+                                                        @if($plan->balance_due > 0)
+                                                            <div class="small text-danger">{{ __('payments.due') }} {{ $plan->formatMoney($plan->balance_due) }}</div>
+                                                        @else
+                                                            <div class="small text-success">{{ __('payments.payment_status_paid') }}</div>
+                                                        @endif
+                                                    @endif
+                                                @endif
+                                            </td>
                                             <td>{{ $plan->status === 'Active' ? $plan->days_left : '-' }}</td>
                                             <td><span class="badge {{ $statusBadge($plan->status) }}">{{ $plan->status }}</span></td>
                                             @if($editPermission)
@@ -173,7 +190,7 @@
                                             @endif
                                         </tr>
                                     @empty
-                                        <tr><td colspan="6" class="text-center text-muted">No plans assigned yet.</td></tr>
+                                        <tr><td colspan="{{ $editPermission ? 7 : 6 }}" class="text-center text-muted">No plans assigned yet.</td></tr>
                                     @endforelse
                                     </tbody>
                                 </table>
@@ -221,6 +238,18 @@
                                                                 <option value="{{ $status }}" {{ $plan->status === $status ? 'selected' : '' }}>{{ $status }}</option>
                                                             @endforeach
                                                         </select>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label">{{ __('payments.total_amount') }}</label>
+                                                        <div class="input-group">
+                                                            <select name="currency" class="form-control" style="max-width:100px" aria-label="{{ __('payments.currency') }}">
+                                                                @foreach(config('payments.currencies') as $code => $symbol)
+                                                                    <option value="{{ $code }}" {{ $plan->currency === $code ? 'selected' : '' }}>{{ $code }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                            <input type="number" name="total_amount" step="0.01" min="0" class="form-control" value="{{ $plan->total_amount }}" placeholder="0.00">
+                                                        </div>
+                                                        <small class="text-muted">{{ __('payments.total_hint') }}</small>
                                                     </div>
                                                     <div class="col-12">
                                                         <label class="form-label">Internal notes</label>
@@ -271,6 +300,18 @@
                                                 <label class="form-label">End date</label>
                                                 <input type="date" name="end_date" class="form-control" value="{{ old('end_date') }}">
                                                 <small class="text-muted">Leave empty to use the duration.</small>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">{{ __('payments.total_amount') }}</label>
+                                                <div class="input-group">
+                                                    <select name="currency" class="form-control" style="max-width:100px" aria-label="{{ __('payments.currency') }}">
+                                                        @foreach(config('payments.currencies') as $code => $symbol)
+                                                            <option value="{{ $code }}" {{ old('currency', config('payments.default_currency')) === $code ? 'selected' : '' }}>{{ $code }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <input type="number" name="total_amount" step="0.01" min="0" class="form-control" value="{{ old('total_amount') }}" placeholder="e.g. 15000">
+                                                </div>
+                                                <small class="text-muted">{{ __('payments.total_hint') }}</small>
                                             </div>
                                             <div class="col-12">
                                                 <label class="form-label">Internal notes</label>
@@ -339,6 +380,11 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- PAYMENTS --}}
+                @if($viewPaymentPermission)
+                    @include('admin.clients.partials.payments')
+                @endif
 
                 {{-- ONBOARDING --}}
                 <div class="tab-pane fade" id="tab-onboarding" role="tabpanel">
@@ -624,6 +670,20 @@ $(document).ready(function () {
                     .fail(() => showToast('error', 'Delete request failed.'));
             });
     });
+
+    @if($deletePaymentPermission)
+    // Payment delete (stay on this page)
+    $(document).on('click', '#tab-payments .payment-delete-btn', function () {
+        const url = "{{ route($routePrefix . '.payments.destroy', '') }}/" + $(this).data('uuid');
+        Swal.fire({ title: @json(__('payments.delete_confirm')), icon: 'warning', showCancelButton: true, confirmButtonText: @json(__('payments.delete_yes')) })
+            .then(result => {
+                if (!result.isConfirmed) return;
+                $.ajax({ url: url, type: 'DELETE', data: { _token: $('meta[name="csrf-token"]').attr('content') } })
+                    .done(response => response.success ? window.location.reload() : showToast('error', response.message))
+                    .fail(() => showToast('error', @json(__('payments.delete_failed'))));
+            });
+    });
+    @endif
 
     @if($chatPermission)
     const messagesUrl = "{{ route($routePrefix . '.chat.messages', $client->uuid) }}";

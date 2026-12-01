@@ -102,6 +102,11 @@ Route::prefix('v1')->group(function () {
         Route::post('plan/renewal-request', [PlanController::class, 'requestRenewal']);
         Route::get('coach-notes', [PlanController::class, 'coachNotes']);
 
+        // Plan purchase & payment history (payments are recorded by the coach in the admin panel)
+        Route::get('plans', [PlanController::class, 'index']);
+        Route::get('plans/{uuid}', [PlanController::class, 'detail']);
+        Route::get('payments', [PlanController::class, 'payments']);
+
         // Tracking
         Route::get('tracking/options', [TrackingController::class, 'options']);
         Route::get('daily-checkins', [DailyCheckinController::class, 'index']);

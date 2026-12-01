@@ -38,6 +38,7 @@ class SettingsController extends Controller
             'language' => 'nullable|in:en,it',
             'project_title' => 'nullable|string|max:30',
             'footer_text'   => 'nullable|string|max:50',
+            'dashboard_quote' => 'nullable|string|max:255',
             'pagination_length' => pagination_length_validation_rule(),
             'loader_image' => [
                 'nullable',

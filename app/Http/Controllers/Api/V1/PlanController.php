@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PlanPaymentResource;
 use App\Http\Resources\UserPlanResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -21,7 +22,7 @@ class PlanController extends Controller
     {
         $user = auth()->user();
 
-        $plans = UserPlan()->with('pathway')->where('user_uuid', $user->uuid)->latest('end_date')->get();
+        $plans = UserPlan()->with('pathway')->withPaymentTotals()->where('user_uuid', $user->uuid)->latest('end_date')->get();
         $active = $plans->firstWhere('status', 'Active');
         $pendingRenewal = PlanRenewalRequest()->where('user_uuid', $user->uuid)->where('status', 'Pending')->latest()->first();
 
@@ -35,6 +36,80 @@ class PlanController extends Controller
                 'requested_at' => dateFormat($pendingRenewal->created_at),
             ] : null,
         ]);
+    }
+
+    /**
+     * Plan purchase history (newest first) with total, paid, balance and payment status per plan.
+     * Optional ?status=Active|Expired|Cancelled.
+     */
+    public function index(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'status'   => 'nullable|in:Active,Expired,Cancelled',
+            'per_page' => 'nullable|integer|min:1|max:100',
+        ]);
+        if ($validator->fails()) {
+            return jsonResponse(false, $validator->errors()->first());
+        }
+
+        $plans = UserPlan()->with('pathway')->withPaymentTotals()
+            ->where('user_uuid', auth()->user()->uuid)
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->latest('start_date')->latest('id')
+            ->paginate((int) $request->input('per_page', 10));
+
+        return jsonResponse(true, __('api.plans_fetched'), paginatedResponse($plans, UserPlanResource::class, 'plans'));
+    }
+
+    /**
+     * One plan with its payment summary and every payment recorded against it.
+     */
+    public function detail($uuid)
+    {
+        $plan = UserPlan()->with(['pathway', 'payments' => fn ($q) => $q->latest('payment_date')->latest('id')])
+            ->where('user_uuid', auth()->user()->uuid)->where('uuid', $uuid)->first();
+        if (!$plan) {
+            return jsonResponse(false, __('api.plan_not_found'), null, 404);
+        }
+
+        return jsonResponse(true, __('api.plan_fetched'), ['plan' => new UserPlanResource($plan)]);
+    }
+
+    /**
+     * Payment history (newest first). Optional ?plan_uuid= and ?status=Paid|Pending|Failed|Refunded.
+     * With plan_uuid the response also carries that plan's summary.
+     */
+    public function payments(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'plan_uuid' => 'nullable|string',
+            'status'    => 'nullable|in:' . implode(',', config('payments.statuses')),
+            'per_page'  => 'nullable|integer|min:1|max:100',
+        ]);
+        if ($validator->fails()) {
+            return jsonResponse(false, $validator->errors()->first());
+        }
+
+        $user = auth()->user();
+        $plan = null;
+        if ($request->filled('plan_uuid')) {
+            $plan = UserPlan()->with('pathway')->withPaymentTotals()->where('user_uuid', $user->uuid)->where('uuid', $request->plan_uuid)->first();
+            if (!$plan) {
+                return jsonResponse(false, __('api.plan_not_found'), null, 404);
+            }
+        }
+
+        $payments = PlanPayment()->with('plan')
+            ->where('user_uuid', $user->uuid)
+            ->when($plan, fn ($q) => $q->where('user_plan_uuid', $plan->uuid))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->latest('payment_date')->latest('id')
+            ->paginate((int) $request->input('per_page', 10));
+
+        $data = paginatedResponse($payments, PlanPaymentResource::class, 'payments');
+        $data['plan'] = $plan ? new UserPlanResource($plan) : null;
+
+        return jsonResponse(true, $payments->total() ? __('api.payments_fetched') : __('api.no_payments'), $data);
     }
 
     /**

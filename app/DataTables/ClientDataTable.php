@@ -44,7 +44,11 @@ class ClientDataTable extends DataTable
             ->addColumn('plan', function ($user) {
                 $plan = $user->activePlan;
                 if (!$plan) {
-                    return '<span class="text-muted">No active plan</span>';
+                    $last = $user->latestPlan;
+
+                    return $last
+                        ? e($last->title) . '<div class="small text-muted">' . e(self::planStatusLabel($last->status)) . ' &middot; ended ' . $last->end_date->format('d M Y') . '</div>'
+                        : '<span class="text-muted">No plan assigned</span>';
                 }
                 $class = $plan->days_left <= 14 ? 'text-danger' : 'text-success';
 
@@ -94,29 +98,69 @@ class ClientDataTable extends DataTable
     public function query(User $model): QueryBuilder
     {
         $query = $model->newQuery()->customer()
-            ->with(['pathway', 'activePlan'])
+            ->with(['pathway', 'activePlan', 'latestPlan'])
             ->withCount([
                 'onboardingChapters as completed_chapters' => fn ($q) => $q->where('status', 'completed'),
                 'renewalRequests as pending_renewals'      => fn ($q) => $q->where('status', 'Pending'),
                 'chatMessages as unread_messages'          => fn ($q) => $q->where('sender_type', 'client')->whereNull('read_at'),
             ]);
 
-        if (request()->filled('status')) {
-            $query->where('status', request('status'));
+        return self::applyFilters($query, request()->all());
+    }
+
+    /**
+     * Filters shared by the list and the CSV export (Admin/ClientController@export).
+     * plan_status: active = has an Active plan; inactive = has plans but none Active
+     * (deactivated / expired); none = never had a plan.
+     */
+    public static function applyFilters($query, array $filters)
+    {
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
         }
-        if (request()->filled('pathway_uuid')) {
-            $query->where('pathway_uuid', request('pathway_uuid'));
+        if (!empty($filters['pathway_uuid'])) {
+            $query->where('pathway_uuid', $filters['pathway_uuid']);
         }
-        if (request()->filled('onboarding')) {
-            $query->where('is_onboarding_completed', request('onboarding') === 'completed');
+        if (!empty($filters['onboarding'])) {
+            $query->where('is_onboarding_completed', $filters['onboarding'] === 'completed');
         }
-        if (request('attention') === 'renewal') {
+        $attention = $filters['attention'] ?? null;
+        if ($attention === 'renewal') {
             $query->whereHas('renewalRequests', fn ($q) => $q->where('status', 'Pending'));
-        } elseif (request('attention') === 'unread') {
+        } elseif ($attention === 'unread') {
             $query->whereHas('chatMessages', fn ($q) => $q->where('sender_type', 'client')->whereNull('read_at'));
+        }
+        $planStatus = $filters['plan_status'] ?? null;
+        if ($planStatus === 'active') {
+            $query->whereHas('plans', fn ($q) => $q->where('status', 'Active'));
+        } elseif ($planStatus === 'inactive') {
+            $query->whereHas('plans')->whereDoesntHave('plans', fn ($q) => $q->where('status', 'Active'));
+        } elseif ($planStatus === 'none') {
+            $query->whereDoesntHave('plans');
+        }
+        $keyword = is_array($filters['search'] ?? null) ? ($filters['search']['value'] ?? null) : ($filters['search'] ?? null);
+        if (is_string($keyword) && trim($keyword) !== '' && !empty($filters['export'])) {
+            $keyword = trim($keyword);
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$keyword}%")
+                ->orWhere('last_name', 'like', "%{$keyword}%")
+                ->orWhere('email', 'like', "%{$keyword}%")
+                ->orWhere('mobile', 'like', "%{$keyword}%"));
         }
 
         return $query;
+    }
+
+    /**
+     * "Cancelled" is what the Deactivate button sets, so the admin sees it as Deactivated.
+     */
+    public static function planStatusLabel(?string $status): string
+    {
+        return match ($status) {
+            'Active'    => 'Active',
+            'Cancelled' => 'Deactivated',
+            'Expired'   => 'Expired',
+            default     => 'No plan',
+        };
     }
 
     public function html(): HtmlBuilder

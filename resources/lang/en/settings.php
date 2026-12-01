@@ -28,6 +28,11 @@ return [
 
     'save' => 'Save Settings',
 
+    // App Section
+    'app_settings'         => 'App Settings',
+    'dashboard_quote'      => 'Home Screen Quote',
+    'dashboard_quote_help' => 'Shown at the top of the app home screen. Leave empty to use the default quote.',
+
     // SMTP Section
     'smtp_settings'        => 'SMTP Settings',
 

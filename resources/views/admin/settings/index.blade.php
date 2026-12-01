@@ -260,6 +260,27 @@
                             </div>
                             <div class="col-md-12 mt-3">
                                 <hr style="border:dashed 1.5px #e70707;">
+                                <h4 class="mt-3 mb-3">{{ __('settings.app_settings') }}</h4>
+                            </div>
+
+                            <!-- App Home Quote -->
+                            <div class="col-lg-12 col-md-12">
+                                <div class="form-group">
+                                    <label>{{ __('settings.dashboard_quote') }}</label>
+                                    <textarea name="dashboard_quote"
+                                        class="form-control @error('dashboard_quote') is-invalid @enderror"
+                                        rows="2"
+                                        maxlength="255"
+                                        placeholder="Small, grounded rituals build sustainable nourishment.">{{ old('dashboard_quote', setting('dashboard_quote')) }}</textarea>
+                                    <small class="text-muted">{{ __('settings.dashboard_quote_help') }}</small>
+                                    @error('dashboard_quote')
+                                        <div class="text-danger mt-1">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+
+                            <div class="col-md-12 mt-3">
+                                <hr style="border:dashed 1.5px #e70707;">
                                 <h4 class="mt-3 mb-3">{{ __('settings.smtp_settings') }}</h4>
                             </div>
 

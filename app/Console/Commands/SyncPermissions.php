@@ -74,6 +74,18 @@ class SyncPermissions extends Command
             ['name' => 'view_client', 'display_name' => 'View Client', 'group_name' => 'client_management'],
             ['name' => 'edit_client', 'display_name' => 'Manage Client Plans & Notes', 'group_name' => 'client_management'],
             ['name' => 'chat_client', 'display_name' => 'Chat With Client', 'group_name' => 'client_management'],
+
+            //Client Payment Management (plan payments recorded on the client page)
+            ['name' => 'add_payment', 'display_name' => 'Add Plan Payment', 'group_name' => 'payment_management'],
+            ['name' => 'edit_payment', 'display_name' => 'Edit Plan Payment', 'group_name' => 'payment_management'],
+            ['name' => 'view_payment', 'display_name' => 'View Plan Payments', 'group_name' => 'payment_management'],
+            ['name' => 'delete_payment', 'display_name' => 'Delete Plan Payment', 'group_name' => 'payment_management'],
+
+            //Broadcast Notification Management (marketing offers / announcements to many clients)
+            ['name' => 'add_broadcast_notification', 'display_name' => 'Send Broadcast Notification', 'group_name' => 'broadcast_notification_management'],
+            ['name' => 'edit_broadcast_notification', 'display_name' => 'Edit Broadcast Notification', 'group_name' => 'broadcast_notification_management'],
+            ['name' => 'view_broadcast_notification', 'display_name' => 'View Broadcast Notification', 'group_name' => 'broadcast_notification_management'],
+            ['name' => 'delete_broadcast_notification', 'display_name' => 'Delete Broadcast Notification', 'group_name' => 'broadcast_notification_management'],
         ];
 
 

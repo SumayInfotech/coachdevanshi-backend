@@ -8,10 +8,10 @@ use Illuminate\Console\Command;
 
 /**
  * Background reminders from the customer journey (runs hourly, every notification is de-duplicated):
- *  - micro check-in:    no daily check-in for X days (config tracking.micro_reminder_after_days), sent in the evening
- *  - weekly check-in:   on the client's chosen day, plus an evening follow-up if still not submitted
  *  - protocol pending:  pathway selected but its protocol questionnaire not submitted (once a day)
  *  - plan validity:     14 / 7 / 1 days before the plan end date; past plans are marked Expired
+ *  - micro / weekly-day check-in reminders only when tracking.legacy_checkin_reminders is true; by default
+ *    app:send-daily-checkin-reminders (9 PM IST) and app:send-weekly-checkin-reminders (9 AM IST) send them.
  */
 class SendCheckinReminders extends Command
 {
@@ -81,6 +81,10 @@ class SendCheckinReminders extends Command
                     ]
                 );
             }
+        }
+
+        if (!config('tracking.legacy_checkin_reminders')) {
+            return $sent;
         }
 
         // Micro check-in

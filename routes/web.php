@@ -19,7 +19,9 @@ use App\Http\Controllers\Admin\MCQController;
 use App\Http\Controllers\Admin\OnboardingMasterController;
 use App\Http\Controllers\Admin\PathwayController;
 use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\PlanPaymentController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\BroadcastNotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -176,6 +178,7 @@ Route::prefix('admin')->name('admin.')->middleware(['admin.auth', 'set.language'
     */
     Route::prefix('clients')->name('clients.')->controller(ClientController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('/export', 'export')->name('export');
         Route::get('/{uuid}', 'show')->name('show');
         Route::post('/{uuid}/plans', 'storePlan')->name('plans.store');
         Route::put('/plans/{planUuid}', 'updatePlan')->name('plans.update');
@@ -185,5 +188,22 @@ Route::prefix('admin')->name('admin.')->middleware(['admin.auth', 'set.language'
         Route::get('/{uuid}/chat', 'chatMessages')->name('chat.messages');
         Route::post('/{uuid}/chat', 'sendChat')->name('chat.send');
     });
+    Route::prefix('clients')->name('clients.')->controller(PlanPaymentController::class)->group(function () {
+        Route::post('/{uuid}/payments', 'store')->name('payments.store');
+        Route::put('/payments/{paymentUuid}', 'update')->name('payments.update');
+        Route::delete('/payments/{paymentUuid}', 'destroy')->name('payments.destroy');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Broadcast Notifications (marketing offers / announcements to many clients)
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('broadcast-notifications')->name('broadcast-notifications.')->controller(BroadcastNotificationController::class)->group(function () {
+        Route::post('/recipients-count', 'recipientsCount')->name('recipients-count');
+        Route::get('/search-clients', 'searchClients')->name('search-clients');
+        Route::post('/{broadcastNotification}/send-now', 'sendNow')->name('send-now');
+    });
+    Route::resource('broadcast-notifications', BroadcastNotificationController::class);
 });
 
