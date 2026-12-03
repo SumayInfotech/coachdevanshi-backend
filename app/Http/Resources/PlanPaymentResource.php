@@ -16,7 +16,16 @@ class PlanPaymentResource extends JsonResource
 
         return [
             'uuid' => $this->uuid,
-            'plan' => $this->whenLoaded('plan', fn () => $this->plan ? ['uuid' => $this->plan->uuid, 'title' => $this->plan->title] : null),
+            'plan' => $this->whenLoaded('plan', fn () => $this->plan ? [
+                'uuid'                 => $this->plan->uuid,
+                'title'                => $this->plan->title,
+                'status'               => $this->plan->status,
+                'plan_status'          => $this->plan->plan_status,
+                'plan_status_label'    => __('api.plan_status_' . $this->plan->plan_status),
+                'payment_status'       => $this->plan->payment_status,
+                'payment_status_label' => __('payments.payment_status_' . $this->plan->payment_status),
+                'is_paid'              => $this->plan->payment_status === 'paid',
+            ] : null),
             'amount' => (float) $this->amount,
             'currency' => $currency,
             'amount_label' => formatMoney($this->amount, $currency),

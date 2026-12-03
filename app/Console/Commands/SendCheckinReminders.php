@@ -22,7 +22,7 @@ class SendCheckinReminders extends Command
     public function handle(): int
     {
         // Close plans that have ended
-        $expired = UserPlan()->active()->whereDate('end_date', '<', now()->toDateString())->update(['status' => 'Expired']);
+        $expired = UserPlan()->where('status', 'Active')->whereDate('end_date', '<', now()->toDateString())->update(['status' => 'Expired']);
         if ($expired) {
             $this->info("Marked {$expired} plan(s) as expired.");
         }

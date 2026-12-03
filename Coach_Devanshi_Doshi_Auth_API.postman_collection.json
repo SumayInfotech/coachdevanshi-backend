@@ -1297,7 +1297,7 @@
                                 "dashboard"
                             ]
                         },
-                        "description": "Greeting, plan validity card (days_left, progress_percent, show_renewal_cta), latest coach note, today's overview (steps from health sync, weight card: latest entry with change since the previous one; before any check-in it shows the onboarding chapter 2 weight (source: onboarding), is_recorded_today drives the Add Now button; signal = up | down | same | null compares the latest daily check-in weight with the previous daily check-in weight, with daily_change, previous_daily_weight and previous_daily_date), micro / weekly / baseline check-in status, calendar strip (current week), onboarding & pathway status, unread notification and chat counts."
+                        "description": "Greeting, plan validity card (days_left, progress_percent, show_renewal_cta), latest coach note, today's overview (steps from health sync, weight card: latest entry with change since the previous one; before any check-in it shows the onboarding chapter 2 weight (source: onboarding), is_recorded_today drives the Add Now button; signal = up | down | same | null compares the latest daily check-in weight with the previous daily check-in weight, with daily_change, previous_daily_weight and previous_daily_date), micro / weekly / baseline check-in status, calendar strip (current week), onboarding & pathway status, unread notification and chat counts. Plan card: plan is the plan running today (null once every plan has ended, even if the expiry job has not run). plan.plan_status = active | upcoming | expired | deactivated with plan_status_label; plan.payment_status = not_set | unpaid | partial | paid with payment_status_label and is_paid."
                     },
                     "response": []
                 },
@@ -2827,7 +2827,7 @@
                                 "plan"
                             ]
                         },
-                        "description": "Active plan (days_left, end_date, progress_percent, show_renewal_cta), history and the pending renewal request."
+                        "description": "Active plan (days_left, end_date, progress_percent, show_renewal_cta), history and the pending renewal request. active_plan is the plan running today; history holds every other plan (upcoming renewal, expired, deactivated), each with plan_status and is_paid."
                     },
                     "response": []
                 },
@@ -3027,7 +3027,7 @@
                                 }
                             ]
                         },
-                        "description": "Every plan the coach assigned, newest first (paginated, optional status=Active|Expired|Cancelled). Each plan has total_amount, currency, amount_paid, balance_due (total minus Paid payments), the *_label strings and payment_status (not_set | unpaid | partial | paid)."
+                        "description": "Every plan the coach assigned, newest first (paginated, optional status=Active|Expired|Cancelled). Each plan has total_amount, currency, amount_paid, balance_due (total minus Paid payments), the *_label strings and payment_status (not_set | unpaid | partial | paid). plan_status (active | upcoming | expired | deactivated) is worked out from the dates, so a plan whose end date has passed is expired even before the nightly job updates it; status=Active / Expired filter the same way. is_paid is true when payment_status is paid."
                     },
                     "response": []
                 },
@@ -3169,7 +3169,7 @@
                                 }
                             ]
                         },
-                        "description": "Payments the coach recorded, newest first (paginated). Optional plan_uuid and status=Paid|Pending|Failed|Refunded. Only Paid payments count towards amount_paid. data.plan is null unless plan_uuid is sent."
+                        "description": "Payments the coach recorded, newest first (paginated). Optional plan_uuid and status=Paid|Pending|Failed|Refunded. Only Paid payments count towards amount_paid. data.plan is null unless plan_uuid is sent. Each payment's plan carries status, plan_status, payment_status and is_paid."
                     },
                     "response": []
                 },

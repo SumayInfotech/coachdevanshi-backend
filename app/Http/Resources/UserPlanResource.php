@@ -23,8 +23,13 @@ class UserPlanResource extends JsonResource
             'days_left'        => $this->days_left,
             'total_days'       => $this->total_days,
             'progress_percent' => $this->progress_percent,
-            'status'           => $this->status,
-            'show_renewal_cta' => $this->status === 'Active' && $this->days_left <= $threshold,
+            // status: Active | Expired | Cancelled (an ended plan is Expired even before the nightly job updates it)
+            'status'            => $this->status,
+            // plan_status: active | upcoming | expired | deactivated
+            'plan_status'       => $this->plan_status,
+            'plan_status_label' => __('api.plan_status_' . $this->plan_status),
+            'is_active'         => $this->plan_status === 'active',
+            'show_renewal_cta'  => $this->status === 'Active' && $this->days_left <= $threshold,
             // Pricing & payments (payments are recorded by the coach; paid counts only status Paid)
             'currency'           => $this->currency,
             'currency_symbol'    => $this->currency_symbol,
@@ -34,7 +39,10 @@ class UserPlanResource extends JsonResource
             'total_amount_label' => $this->formatMoney($this->total_amount),
             'amount_paid_label'  => $this->formatMoney($this->amount_paid),
             'balance_due_label'  => $this->formatMoney($this->balance_due),
-            'payment_status'     => $this->payment_status,
+            // payment_status: not_set (no price yet) | unpaid | partial | paid
+            'payment_status'       => $this->payment_status,
+            'payment_status_label' => __('payments.payment_status_' . $this->payment_status),
+            'is_paid'              => $this->payment_status === 'paid',
             'payments'           => PlanPaymentResource::collection($this->whenLoaded('payments')),
         ];
     }

@@ -23,7 +23,8 @@ class DashboardController extends Controller
         $user = auth()->user();
         $today = Journey::today($user);
 
-        $plan = UserPlan()->with('pathway')->withPaymentTotals()->active()->where('user_uuid', $user->uuid)->latest('end_date')->first();
+        // The plan running today (earliest start among plans that haven't ended); null once every plan has ended
+        $plan = UserPlan()->with('pathway')->withPaymentTotals()->active()->where('user_uuid', $user->uuid)->orderBy('start_date')->first();
         $note = CoachNote()->where('user_uuid', $user->uuid)->latest()->first();
         $pathway = $user->pathway_uuid ? Pathway()->where('uuid', $user->pathway_uuid)->first() : null;
         $protocol = $pathway

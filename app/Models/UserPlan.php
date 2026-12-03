@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\HasUuid;
 
@@ -38,9 +39,47 @@ class UserPlan extends Model
         return $this->hasMany(PlanPayment::class, 'user_plan_uuid', 'uuid');
     }
 
+    /**
+     * Status as the client sees it. The hourly app:send-checkin-reminders job writes "Expired" to the
+     * database once a plan has ended; until it runs (or when the scheduler isn't set up), an Active plan
+     * whose end date has passed is still reported as Expired here.
+     */
+    protected function status(): Attribute
+    {
+        return Attribute::get(function ($value) {
+            $end = $this->end_date;
+
+            return $value === 'Active' && $end && $end->lt(now()->startOfDay()) ? 'Expired' : $value;
+        });
+    }
+
+    /**
+     * Plans that are Active and have not ended yet (includes plans that start in the future).
+     */
     public function scopeActive($query)
     {
-        return $query->where('status', 'Active');
+        return $query->where('status', 'Active')->whereDate('end_date', '>=', now()->toDateString());
+    }
+
+    /**
+     * Ended plans: marked Expired, or still Active in the database with an end date in the past.
+     */
+    public function scopeExpired($query)
+    {
+        return $query->where(fn ($q) => $q->where('status', 'Expired')
+            ->orWhere(fn ($q) => $q->where('status', 'Active')->whereDate('end_date', '<', now()->toDateString())));
+    }
+
+    /**
+     * active (running today) | upcoming (starts later) | expired (ended) | deactivated (cancelled by the coach)
+     */
+    public function getPlanStatusAttribute(): string
+    {
+        return match ($this->status) {
+            'Cancelled' => 'deactivated',
+            'Expired'   => 'expired',
+            default     => $this->start_date && $this->start_date->gt(now()->startOfDay()) ? 'upcoming' : 'active',
+        };
     }
 
     /**

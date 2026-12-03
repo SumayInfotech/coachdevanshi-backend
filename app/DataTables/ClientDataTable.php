@@ -132,9 +132,9 @@ class ClientDataTable extends DataTable
         }
         $planStatus = $filters['plan_status'] ?? null;
         if ($planStatus === 'active') {
-            $query->whereHas('plans', fn ($q) => $q->where('status', 'Active'));
+            $query->whereHas('plans', fn ($q) => $q->active());
         } elseif ($planStatus === 'inactive') {
-            $query->whereHas('plans')->whereDoesntHave('plans', fn ($q) => $q->where('status', 'Active'));
+            $query->whereHas('plans')->whereDoesntHave('plans', fn ($q) => $q->active());
         } elseif ($planStatus === 'none') {
             $query->whereDoesntHave('plans');
         }

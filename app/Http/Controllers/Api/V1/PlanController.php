@@ -23,12 +23,13 @@ class PlanController extends Controller
         $user = auth()->user();
 
         $plans = UserPlan()->with('pathway')->withPaymentTotals()->where('user_uuid', $user->uuid)->latest('end_date')->get();
-        $active = $plans->firstWhere('status', 'Active');
+        // The plan running today; a renewal assigned to start later is shown in history as "upcoming"
+        $active = $plans->where('status', 'Active')->sortBy('start_date')->first();
         $pendingRenewal = PlanRenewalRequest()->where('user_uuid', $user->uuid)->where('status', 'Pending')->latest()->first();
 
         return jsonResponse(true, $active ? __('api.plan_fetched') : __('api.no_active_plan'), [
             'active_plan'     => $active ? new UserPlanResource($active) : null,
-            'history'         => UserPlanResource::collection($plans->where('status', '!=', 'Active')->values()),
+            'history'         => UserPlanResource::collection($plans->reject(fn ($plan) => $active && $plan->is($active))->values()),
             'pending_renewal' => $pendingRenewal ? [
                 'uuid'         => $pendingRenewal->uuid,
                 'message'      => $pendingRenewal->message,
@@ -54,7 +55,11 @@ class PlanController extends Controller
 
         $plans = UserPlan()->with('pathway')->withPaymentTotals()
             ->where('user_uuid', auth()->user()->uuid)
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->when($request->filled('status'), fn ($q) => match ($request->status) {
+                'Active'  => $q->active(),
+                'Expired' => $q->expired(),
+                default   => $q->where('status', $request->status),
+            })
             ->latest('start_date')->latest('id')
             ->paginate((int) $request->input('per_page', 10));
 
@@ -99,7 +104,7 @@ class PlanController extends Controller
             }
         }
 
-        $payments = PlanPayment()->with('plan')
+        $payments = PlanPayment()->with(['plan' => fn ($q) => $q->withPaymentTotals()])
             ->where('user_uuid', $user->uuid)
             ->when($plan, fn ($q) => $q->where('user_plan_uuid', $plan->uuid))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))

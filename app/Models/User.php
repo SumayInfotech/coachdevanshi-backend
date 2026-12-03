@@ -136,7 +136,7 @@ class User extends Authenticatable
     public function activePlan()
     {
         return $this->hasOne(UserPlan::class, 'user_uuid', 'uuid')
-            ->ofMany(['end_date' => 'max'], fn ($query) => $query->where('status', 'Active'));
+            ->ofMany(['end_date' => 'max'], fn ($query) => $query->where('status', 'Active')->whereDate('end_date', '>=', now()->toDateString()));
     }
 
     /**
