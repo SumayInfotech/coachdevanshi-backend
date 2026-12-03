@@ -59,6 +59,10 @@ class AuthController extends Controller
      * @return response()
      */
     public function logout() {
+        // Stop browser push to this browser (see ChatNotificationController).
+        if ($token = Session::get('web_push_token')) {
+            UserFcmToken()->where('fcm_token', $token)->delete();
+        }
         Session::flush();
         Auth::logout();
   

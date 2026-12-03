@@ -134,7 +134,7 @@
                 <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-media" role="tab">Photos &amp; Reports</a></li>
                 <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-diary" role="tab">Food Diary &amp; Notes</a></li>
                 @if($chatPermission)
-                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-chat" role="tab">Chat @if($unreadChat)<span class="badge bg-danger ms-1">{{ $unreadChat }}</span>@endif</a></li>
+                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-chat" role="tab">Chat @if($unreadChat)<span id="chatTabBadge" class="badge bg-danger ms-1">{{ $unreadChat }}</span>@endif</a></li>
                 @endif
             </ul>
         </div>
@@ -689,7 +689,10 @@ $(document).ready(function () {
     const messagesUrl = "{{ route($routePrefix . '.chat.messages', $client->uuid) }}";
     const sendUrl = "{{ route($routePrefix . '.chat.send', $client->uuid) }}";
     const $box = $('#chatMessages');
+    const clientUuid = @json($client->uuid);
     let lastId = 0;
+    let loading = false;
+    let loadAgain = false;
 
     function bubble(m) {
         // m.message is HTML-escaped by the server
@@ -706,8 +709,13 @@ $(document).ready(function () {
     }
 
     function loadMessages(initial) {
+        // One request at a time: socket, timer and send can all ask at once and would repeat messages.
+        if (loading) { loadAgain = true; return; }
+        loading = true;
         $.get(messagesUrl, initial ? {} : { after_id: lastId }, function (response) {
             if (!response.success) return;
+            $('#chatTabBadge').remove();
+            window.adminChat?.setUnread(response.unread_total);
             if (initial) $box.empty();
             if (initial && !response.data.length) {
                 $box.html('<div class="dd-chat-empty" id="chatEmpty"><i class="fe fe-message-circle"></i>No messages yet. Say hello to start the conversation.</div>');
@@ -717,16 +725,38 @@ $(document).ready(function () {
                 response.data.forEach(m => { $box.append(bubble(m)); lastId = Math.max(lastId, m.id); });
                 $box.scrollTop($box[0].scrollHeight);
             }
+        }).always(function () {
+            loading = false;
+            if (loadAgain) { loadAgain = false; loadMessages(false); }
         });
     }
 
     let chatStarted = false;
-    function startChat() {
-        if (chatStarted) return;
-        chatStarted = true;
-        loadMessages(true);
-        setInterval(function () { loadMessages(false); }, 15000);
+    let lastPoll = 0;
+    // Messages are only fetched (and so marked read) while the coach can actually see them.
+    const chatVisible = () => !document.hidden && $('#tab-chat').hasClass('active');
+    function refreshChat() {
+        if (!chatStarted || !chatVisible()) return;
+        lastPoll = Date.now();
+        loadMessages(false);
     }
+    function startChat() {
+        if (chatStarted) { refreshChat(); return; }
+        chatStarted = true;
+        lastPoll = Date.now();
+        loadMessages(true);
+        // Poll every 15 s; with a live socket this is only a safety net, every 60 s.
+        setInterval(function () {
+            if (Date.now() - lastPoll >= (window.adminChat?.live ? 60000 : 15000) - 500) refreshChat();
+        }, 5000);
+    }
+    if (window.adminChat) {
+        window.adminChat.isViewing = uuid => uuid === clientUuid && chatVisible();
+    }
+    document.addEventListener('chat:message', function (e) {
+        if (e.detail.client_uuid === clientUuid) refreshChat();
+    });
+    document.addEventListener('visibilitychange', refreshChat);
     $('#clientTabs a[href="#tab-chat"]').on('shown.bs.tab', startChat);
     if (window.location.hash === '#tab-chat') startChat();
 

@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Private channel auth for the admin panel socket: admin/broadcasting/auth (session login).
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'admin', 'middleware' => ['web', 'admin.auth']])
     ->withMiddleware(function (Middleware $middleware) {
         
         //GLOBAL MIDDLEWARE (runs on every web request)

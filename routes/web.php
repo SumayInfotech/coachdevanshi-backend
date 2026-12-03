@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\PlanPaymentController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\BroadcastNotificationController;
+use App\Http\Controllers\Admin\ChatNotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -72,6 +73,9 @@ Route::prefix('admin')->middleware(['guest', 'set.language'])->group(function ()
 | Authenticated Routes (Admin Dashboard & Management)
 |--------------------------------------------------------------------------
 */
+// Service worker for coach browser push. Public: browsers re-fetch it without a page, and it holds public config only.
+Route::get('admin/firebase-messaging-sw.js', [ChatNotificationController::class, 'serviceWorker'])->name('admin.chat.service-worker');
+
 Route::prefix('admin')->name('admin.')->middleware(['admin.auth', 'set.language'])->group(function () {
 
     // Logout
@@ -188,6 +192,7 @@ Route::prefix('admin')->name('admin.')->middleware(['admin.auth', 'set.language'
         Route::get('/{uuid}/chat', 'chatMessages')->name('chat.messages');
         Route::post('/{uuid}/chat', 'sendChat')->name('chat.send');
     });
+    Route::post('chat/web-push-token', [ChatNotificationController::class, 'storeToken'])->name('chat.web-push-token');
     Route::prefix('clients')->name('clients.')->controller(PlanPaymentController::class)->group(function () {
         Route::post('/{uuid}/payments', 'store')->name('payments.store');
         Route::put('/payments/{paymentUuid}', 'update')->name('payments.update');

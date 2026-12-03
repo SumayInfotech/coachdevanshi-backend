@@ -55,6 +55,10 @@
                     <a class="side-menu__item has-link {{ $currentController === 'ClientController' ? 'active' : '' }}" href="{{ route('admin.clients.index') }}">
                         <i class="side-menu__icon fe fe-heart"></i>
                         <span class="side-menu__label">Clients</span>
+                        @if(hasPermission('chat_client'))
+                            @php $unreadChatTotal = \App\Models\ChatMessage::unread()->where('sender_type', 'client')->count(); @endphp
+                            <span id="chatUnreadBadge" class="badge bg-danger ms-auto {{ $unreadChatTotal ? '' : 'd-none' }}" title="Unread client messages">{{ $unreadChatTotal > 99 ? '99+' : $unreadChatTotal }}</span>
+                        @endif
                     </a>
                 </li>
                 @endif

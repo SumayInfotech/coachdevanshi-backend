@@ -381,8 +381,9 @@ class ClientController extends Controller
         ChatMessage::unread()->where('user_uuid', $client->uuid)->where('sender_type', 'client')->update(['read_at' => now()]);
 
         return response()->json([
-            'success' => true,
-            'data'    => $messages->map(fn ($message) => [
+            'success'      => true,
+            'unread_total' => ChatMessage::unread()->where('sender_type', 'client')->count(),
+            'data'         => $messages->map(fn ($message) => [
                 'id'          => $message->id,
                 'sender_type' => $message->sender_type,
                 'sender_name' => $message->sender_type === 'client' ? $client->name : ($message->sender?->name ?? 'System'),

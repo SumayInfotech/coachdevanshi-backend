@@ -272,6 +272,9 @@
             });
         });
     </script>
+    @if(hasPermission('chat_client'))
+        @include('admin.layouts.realtime')
+    @endif
     @yield('scripts')
 </body>
 </html>

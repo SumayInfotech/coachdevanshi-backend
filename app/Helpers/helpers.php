@@ -359,12 +359,17 @@ if (!function_exists('sendNotification')) {
                     'notification' => ['title' => (string) $title, 'body' => (string) $body],
                     'data'         => (object) $data,
                     'android'      => ['priority' => 'high', 'notification' => ['sound' => 'default']],
+                    // iOS only shows a banner for an "alert" push; FCM relays this through the APNs key in Firebase.
                     'apns'         => [
-                        'headers' => ['apns-priority' => '10'],
+                        'headers' => ['apns-priority' => '10', 'apns-push-type' => 'alert'],
                         'payload' => ['aps' => ['sound' => 'default']],
                     ],
                 ],
             ];
+            // Browser (web push) click target. FCM only accepts https links.
+            if (str_starts_with((string) ($data['link'] ?? ''), 'https://')) {
+                $message['message']['webpush'] = ['fcm_options' => ['link' => $data['link']]];
+            }
             if ($image) {
                 $message['message']['notification']['image'] = $image;
                 $message['message']['apns']['payload']['aps']['mutable-content'] = 1;
@@ -382,7 +387,15 @@ if (!function_exists('sendNotification')) {
             if ($response->failed()) {
                 $status  = $response->json('error.status');
                 $message = (string) $response->json('error.message');
-                \Log::error('FCM push rejected', ['http' => $response->status(), 'status' => $status, 'error' => $message]);
+                $errorCode = collect($response->json('error.details', []))->pluck('errorCode')->filter()->first();
+                \Log::error('FCM push rejected', array_filter([
+                    'http'        => $response->status(),
+                    'status'      => $status,
+                    'error_code'  => $errorCode,
+                    'error'       => $message,
+                    'device_type' => UserFcmToken()->where('fcm_token', $token)->value('device_type'),
+                    'hint'        => fcmErrorHint($errorCode, $message),
+                ]));
 
                 // The app was uninstalled or the token rotated: stop sending to it.
                 if (in_array($status, ['UNREGISTERED', 'NOT_FOUND'], true)
@@ -393,6 +406,21 @@ if (!function_exists('sendNotification')) {
         }
 
         return $responses;
+    }
+}
+
+if (!function_exists('fcmErrorHint')) {
+    /**
+     * What to fix for the FCM errors that usually mean a setup problem rather than a dead token.
+     */
+    function fcmErrorHint(?string $errorCode, string $message): ?string
+    {
+        return match (true) {
+            $errorCode === 'THIRD_PARTY_AUTH_ERROR' => 'iOS: upload a valid APNs auth key (.p8, with the right Key ID and Team ID) in Firebase Console > Project settings > Cloud Messaging for the iOS app. Web: check the web push certificate (VAPID key).',
+            $errorCode === 'SENDER_ID_MISMATCH' => 'The app was built with a different Firebase project (GoogleService-Info.plist / google-services.json) than the server credentials.',
+            str_contains($message, 'not a valid FCM registration token') => 'The app sent something other than an FCM token (on iOS usually the raw APNs device token). Send FirebaseMessaging getToken().',
+            default => null,
+        };
     }
 }
 
@@ -456,15 +484,15 @@ if (!function_exists('storeUserFcmToken')) {
         }
 
 
+        // fcm_token is unique: one device, one owner. A second account signing in on the same
+        // device takes the token over. Fields the app didn't send are left as they were.
         UserFcmToken::updateOrCreate(
-            [
-                'user_uuid' => $user->uuid,
-                'fcm_token' => $request->fcm_token,
-            ],
-            [
-                'device_type' => $request->device_type ?? null,
-                'device_name' => $request->device_name ?? null,
-            ]
+            ['fcm_token' => $request->fcm_token],
+            array_filter([
+                'user_uuid'   => $user->uuid,
+                'device_type' => $request->device_type,
+                'device_name' => $request->device_name,
+            ])
         );
     }
 }
