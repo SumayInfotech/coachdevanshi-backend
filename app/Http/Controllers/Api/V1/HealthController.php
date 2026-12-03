@@ -112,7 +112,7 @@ class HealthController extends Controller
             'calories'       => $row->calories,
             'active_minutes' => $row->active_minutes,
             'source'         => $row->source,
-            'synced_at'      => $row->synced_at ? dateFormat($row->synced_at) : null,
+            'synced_at'      => $row->synced_at ? apiDateTime($row->synced_at) : null,
         ]));
     }
 }

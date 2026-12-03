@@ -17,7 +17,7 @@ class ProgressPhotoResource extends JsonResource
             'back_photo'   => $this->back_photo ? ['path' => $this->back_photo, 'url' => getFileUrl($this->back_photo)] : null,
             'extra_photos' => filesPayload($this->extra_photos),
             'consent'      => $this->consent,
-            'created_at'   => dateFormat($this->created_at),
+            'created_at'   => apiDateTime($this->created_at),
         ];
     }
 }

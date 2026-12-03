@@ -17,7 +17,7 @@ class FoodDiaryEntryResource extends JsonResource
             'meals'         => $this->meals ?? (object) [],
             'sensations'    => $this->sensations ?? [],
             'context_notes' => $this->context_notes,
-            'updated_at'    => dateFormat($this->updated_at),
+            'updated_at'    => apiDateTime($this->updated_at),
         ];
     }
 }

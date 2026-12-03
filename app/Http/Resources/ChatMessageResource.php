@@ -17,7 +17,7 @@ class ChatMessageResource extends JsonResource
             'message'     => $this->message,
             'attachments' => filesPayload($this->attachments),
             'is_read'     => !is_null($this->read_at),
-            'created_at'  => $this->created_at->toIso8601String(),
+            'created_at'  => apiDateTime($this->created_at),
         ];
     }
 }

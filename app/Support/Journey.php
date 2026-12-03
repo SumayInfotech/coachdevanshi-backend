@@ -231,7 +231,7 @@ class Journey
     {
         $sync = ActivitySync()->where('user_uuid', $user->uuid)->whereDate('activity_date', $date)->first();
         if ($sync) {
-            return ['steps' => $sync->steps, 'source' => $sync->source, 'synced_at' => $sync->synced_at ? dateFormat($sync->synced_at) : null];
+            return ['steps' => $sync->steps, 'source' => $sync->source, 'synced_at' => $sync->synced_at ? apiDateTime($sync->synced_at) : null];
         }
 
         $checkin = DailyCheckin()->where('user_uuid', $user->uuid)->whereDate('record_date', $date)->whereNotNull('steps')->first();

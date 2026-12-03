@@ -51,7 +51,7 @@ class OnboardingController extends Controller
             'subtitle'     => $definition['subtitle'] ?? null,
             'total'        => count(config('onboarding.chapters')),
             'status'       => $saved?->status ?? 'pending',
-            'completed_at' => $saved?->completed_at ? dateFormat($saved->completed_at) : null,
+            'completed_at' => $saved?->completed_at ? apiDateTime($saved->completed_at) : null,
             'fields'       => FormSchema::describe(FormSchema::forGender($definition['fields'], $user->gender)),
             'answers'      => $answers ?: (object) [],
         ]);
@@ -201,7 +201,7 @@ class OnboardingController extends Controller
                 'title'        => $definition['title'],
                 'subtitle'     => $definition['subtitle'] ?? null,
                 'status'       => $record?->status ?? 'pending',
-                'completed_at' => $record?->completed_at ? dateFormat($record->completed_at) : null,
+                'completed_at' => $record?->completed_at ? apiDateTime($record->completed_at) : null,
             ];
         }
 
@@ -227,7 +227,7 @@ class OnboardingController extends Controller
             'chapters'                => $chapters,
             'consent'                 => [
                 'is_accepted' => (bool) $consent?->accepted_at,
-                'accepted_at' => $consent?->accepted_at ? dateFormat($consent->accepted_at) : null,
+                'accepted_at' => $consent?->accepted_at ? apiDateTime($consent->accepted_at) : null,
                 'items'       => $consentItems,
             ],
             'pathway'                 => $pathway ? new PathwayResource($pathway) : null,

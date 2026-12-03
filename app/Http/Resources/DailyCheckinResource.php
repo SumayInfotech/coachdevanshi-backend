@@ -35,8 +35,8 @@ class DailyCheckinResource extends JsonResource
             'meals'               => $this->meals ?? (object) [],
             'notes'               => $this->notes,
             'photos'              => filesPayload($this->photos),
-            'created_at'          => dateFormat($this->created_at),
-            'updated_at'          => dateFormat($this->updated_at),
+            'created_at'          => apiDateTime($this->created_at),
+            'updated_at'          => apiDateTime($this->updated_at),
         ];
     }
 }

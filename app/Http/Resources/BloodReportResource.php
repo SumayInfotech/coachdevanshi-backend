@@ -20,7 +20,7 @@ class BloodReportResource extends JsonResource
                 'mime_type'     => $file->mime_type,
                 'size'          => $file->size,
             ])->values(),
-            'created_at'  => dateFormat($this->created_at),
+            'created_at'  => apiDateTime($this->created_at),
         ];
     }
 }

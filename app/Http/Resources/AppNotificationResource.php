@@ -18,8 +18,8 @@ class AppNotificationResource extends JsonResource
             'action'     => $this->action,
             'data'       => $this->data ?? (object) [],
             'is_read'    => !is_null($this->read_at),
-            'read_at'    => $this->read_at ? dateFormat($this->read_at) : null,
-            'created_at' => dateFormat($this->created_at),
+            'read_at'    => $this->read_at ? apiDateTime($this->read_at) : null,
+            'created_at' => apiDateTime($this->created_at),
         ];
     }
 }

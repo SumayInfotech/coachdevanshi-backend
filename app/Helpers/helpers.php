@@ -188,6 +188,15 @@ if (!function_exists('dateFormat')) {
         }
     }
 }
+if (!function_exists('apiDateTime')) {
+    // Every date-time in an API response: ISO 8601 with the app's offset, e.g. 2026-12-03T17:45:06+05:30
+    function apiDateTime($date): ?string
+    {
+        return $date
+            ? \Carbon\Carbon::parse($date)->setTimezone(config('app.timezone'))->toIso8601String()
+            : null;
+    }
+}
 if (!function_exists('sendOtp')) {
     /**
      * Send OTP via Authyo.io SMS API.

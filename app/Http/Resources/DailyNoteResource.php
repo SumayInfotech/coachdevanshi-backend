@@ -14,7 +14,7 @@ class DailyNoteResource extends JsonResource
             'note_date'  => $this->note_date->toDateString(),
             'note'       => $this->note,
             'photos'     => filesPayload($this->photos),
-            'updated_at' => dateFormat($this->updated_at),
+            'updated_at' => apiDateTime($this->updated_at),
         ];
     }
 }

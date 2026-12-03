@@ -34,7 +34,7 @@ class PlanController extends Controller
                 'uuid'         => $pendingRenewal->uuid,
                 'message'      => $pendingRenewal->message,
                 'status'       => $pendingRenewal->status,
-                'requested_at' => dateFormat($pendingRenewal->created_at),
+                'requested_at' => apiDateTime($pendingRenewal->created_at),
             ] : null,
         ]);
     }
@@ -156,7 +156,7 @@ class PlanController extends Controller
         return jsonResponse(true, __('api.renewal_requested'), [
             'uuid'         => $renewal->uuid,
             'status'       => $renewal->status,
-            'requested_at' => dateFormat($renewal->created_at),
+            'requested_at' => apiDateTime($renewal->created_at),
         ]);
     }
 
@@ -170,7 +170,7 @@ class PlanController extends Controller
                 'uuid'       => $note->uuid,
                 'note'       => $note->note,
                 'coach_name' => $note->coach?->name,
-                'created_at' => dateFormat($note->created_at),
+                'created_at' => apiDateTime($note->created_at),
             ]),
             'meta'  => [
                 'current_page' => $notes->currentPage(),

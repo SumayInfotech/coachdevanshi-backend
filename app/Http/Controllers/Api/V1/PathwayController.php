@@ -94,7 +94,7 @@ class PathwayController extends Controller
             'pathway'      => new PathwayResource($pathway),
             'title'        => $definition['title'],
             'status'       => $saved?->status ?? 'pending',
-            'submitted_at' => $saved?->submitted_at ? dateFormat($saved->submitted_at) : null,
+            'submitted_at' => $saved?->submitted_at ? apiDateTime($saved->submitted_at) : null,
             'fields'       => FormSchema::describe(FormSchema::forGender($definition['fields'], $user->gender)),
             'answers'      => $answers ?: (object) [],
         ]);
@@ -145,7 +145,7 @@ class PathwayController extends Controller
         return jsonResponse(true, $draft ? __('api.protocol_draft_saved') : __('api.protocol_saved'), [
             'pathway'      => new PathwayResource($pathway),
             'status'       => $record->status,
-            'submitted_at' => $record->submitted_at ? dateFormat($record->submitted_at) : null,
+            'submitted_at' => $record->submitted_at ? apiDateTime($record->submitted_at) : null,
         ]);
     }
 

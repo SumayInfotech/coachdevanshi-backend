@@ -58,7 +58,7 @@ class DashboardController extends Controller
             'quote'       => setting('dashboard_quote', 'Small, grounded rituals build sustainable nourishment.'),
             'plan'        => $plan ? new UserPlanResource($plan) : null,
             'renewal_requested' => PlanRenewalRequest()->where('user_uuid', $user->uuid)->where('status', 'Pending')->exists(),
-            'coach_note'  => $note ? ['uuid' => $note->uuid, 'note' => $note->note, 'created_at' => dateFormat($note->created_at)] : null,
+            'coach_note'  => $note ? ['uuid' => $note->uuid, 'note' => $note->note, 'created_at' => apiDateTime($note->created_at)] : null,
             'today_overview' => [
                 'steps'               => $steps['steps'],
                 'steps_source'        => $steps['source'],

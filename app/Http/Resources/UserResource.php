@@ -16,7 +16,7 @@ class UserResource extends JsonResource
             'phone_code'  => $this->phone_code,
             'mobile'      => $this->mobile,
             'is_email_verified' => !is_null($this->email_verified_at),
-            'email_verified_at' => $this->email_verified_at ? dateFormat($this->email_verified_at) : null,
+            'email_verified_at' => $this->email_verified_at ? apiDateTime($this->email_verified_at) : null,
             'profile_image' => $this->profile_image  ? getFileUrl($this->profile_image) :null,
             'is_profile_completed'   => (bool) $this->is_profile_completed,
             'sign_up_through' => $this->identifier_type,
@@ -48,8 +48,8 @@ class UserResource extends JsonResource
             'is_home_tour_completed'  => (bool) $this->is_home_tour_completed,
             'is_onboarding_completed' => (bool) $this->is_onboarding_completed,
             'pathway_uuid'          => $this->selectedPathwayUuid(),
-            'created_at' => dateFormat($this->created_at),
-            'updated_at' => dateFormat($this->updated_at),
+            'created_at' => apiDateTime($this->created_at),
+            'updated_at' => apiDateTime($this->updated_at),
         ];
     }
 }
