@@ -26,7 +26,7 @@ class DashboardController extends Controller
         // The plan running today (earliest start among plans that haven't ended); null once every plan has ended
         $plan = UserPlan()->with('pathway')->withPaymentTotals()->active()->where('user_uuid', $user->uuid)->orderBy('start_date')->first();
         $note = CoachNote()->where('user_uuid', $user->uuid)->latest()->first();
-        $pathway = $user->pathway_uuid ? Pathway()->where('uuid', $user->pathway_uuid)->first() : null;
+        $pathway = $user->selectedPathway();
         $protocol = $pathway
             ? UserPathwayProtocol()->where('user_uuid', $user->uuid)->where('pathway_uuid', $pathway->uuid)->first()
             : null;

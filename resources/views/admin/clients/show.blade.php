@@ -422,7 +422,7 @@
                             @foreach(config('onboarding.consents') as $key => $consent)
                                 <li class="list-group-item d-flex gap-2">
                                     <i class="fe {{ $client->consent->{$key} ? 'fe-check-circle text-success' : 'fe-x-circle text-muted' }} mt-1"></i>
-                                    <span>{{ $consent['label'] }}</span>
+                                    <span>{{ \App\Support\FormSchema::consentLabel($consent, $client->gender) }}</span>
                                 </li>
                             @endforeach
                         </ul>
@@ -503,7 +503,9 @@
                             <div class="row small">
                                 <div class="col-md-6">
                                     <div><strong>Self confidence:</strong> {{ $checkin->self_confidence ?: '-' }}</div>
-                                    <div><strong>Cycle:</strong> {{ $checkin->last_period_start?->format('d M Y') ?? '-' }} {{ $checkin->cycle_day }} {{ $checkin->cycle_notes }}</div>
+                                    @unless(\App\Support\FormSchema::isMale($client->gender))
+                                        <div><strong>Cycle:</strong> {{ $checkin->last_period_start?->format('d M Y') ?? '-' }} {{ $checkin->cycle_day }} {{ $checkin->cycle_notes }}</div>
+                                    @endunless
                                     <div><strong>Cravings:</strong> {{ config('tracking.cravings_levels.' . $checkin->cravings_level, '-') }} {{ $checkin->cravings_notes }}</div>
                                     <div><strong>Travel:</strong> {{ is_null($checkin->travelled) ? '-' : ($checkin->travelled ? 'Yes' : 'No') }} {{ $checkin->travel_notes }}</div>
                                 </div>

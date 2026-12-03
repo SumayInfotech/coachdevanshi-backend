@@ -13,6 +13,11 @@
 |                    a city's 'state_field' names the state field it must belong to).
 | 'master' option values are onboarding_masters.uuid.
 | 'required_if' => [field, value] / 'required_with' => field make a field conditionally required.
+| Hidden from clients whose gender is male (FormSchema::forGender):
+|   'female_only' => true            the whole field
+|   'female_only_options' => [...]   single options: inline option keys, or onboarding_masters.title for 'master'
+|                                    fields (renaming that title in the admin panel needs the same change here)
+|   consents: 'male_label'           wording shown to male clients
 */
 
 return [
@@ -39,7 +44,7 @@ return [
                 'city_id'          => ['label' => 'City', 'type' => 'city', 'state_field' => 'state_id', 'required' => true],
                 'timezone'         => ['label' => 'Time zone', 'type' => 'text', 'max' => 64, 'required' => true],
                 'daily_rhythm'     => ['label' => 'Your daily rhythm', 'type' => 'textarea', 'min' => 50, 'required' => true],
-                'coaching_journey' => ['label' => 'Which coaching journey are you joining?', 'type' => 'single', 'master' => 'coaching_journey', 'required' => true],
+                'coaching_journey' => ['label' => 'Which coaching journey are you joining?', 'type' => 'single', 'master' => 'coaching_journey', 'required' => true, 'female_only_options' => ['Rooted Recovery for New Moms']],
                 'coaching_journey_other' => ['label' => 'Other coaching journey', 'type' => 'text'],
             ],
         ],
@@ -66,7 +71,7 @@ return [
             'title'    => 'Relevant Health & Safety',
             'subtitle' => 'Medical history, medications and life stage',
             'fields'   => [
-                'medical_diagnoses'          => ['label' => 'Medical diagnoses', 'type' => 'multi', 'master' => 'medical_diagnoses', 'required' => true],
+                'medical_diagnoses'          => ['label' => 'Medical diagnoses', 'type' => 'multi', 'master' => 'medical_diagnoses', 'required' => true, 'female_only_options' => ['PCOS or PCOD', 'Endometriosis, fibroids or adenomyosis']],
                 'medical_diagnoses_other'    => ['label' => 'Other diagnosis', 'type' => 'text'],
                 'family_medical_history'     => ['label' => 'Family medical history', 'type' => 'multi', 'master' => 'family_medical_history', 'required' => true],
                 'family_history_other'       => ['label' => 'Other family history', 'type' => 'text'],
@@ -85,8 +90,8 @@ return [
                 'recent_clinical_symptoms_other' => ['label' => 'Other clinical symptom', 'type' => 'text'],
                 'allergies_intolerances'     => ['label' => 'Food allergy or intolerance', 'type' => 'single', 'master' => 'allergies_intolerances', 'required' => true],
                 'allergy_details'            => ['label' => 'Foods & observed symptoms', 'type' => 'textarea'],
-                'hormonal_life_stage'        => ['label' => 'Reproductive or hormonal life stage', 'type' => 'single', 'master' => 'hormonal_life_stage', 'required' => true],
-                'hormonal_life_stage_other' => ['label' => 'Other life stage', 'type' => 'text'],
+                'hormonal_life_stage'        => ['label' => 'Reproductive or hormonal life stage', 'type' => 'single', 'master' => 'hormonal_life_stage', 'required' => true, 'female_only' => true],
+                'hormonal_life_stage_other' => ['label' => 'Other life stage', 'type' => 'text', 'female_only' => true],
             ],
         ],
 
@@ -172,7 +177,7 @@ return [
 
     // Final consent screen. required => must be accepted to complete onboarding.
     'consents' => [
-        'info_accurate'      => ['required' => true,  'label' => 'I confirm that the information provided is accurate to the best of my knowledge and I will update my coach if my health, medication, pregnancy status or medical advice changes.'],
+        'info_accurate'      => ['required' => true,  'label' => 'I confirm that the information provided is accurate to the best of my knowledge and I will update my coach if my health, medication, pregnancy status or medical advice changes.', 'male_label' => 'I confirm that the information provided is accurate to the best of my knowledge and I will update my coach if my health, medication or medical advice changes.'],
         'not_medical_advice' => ['required' => true,  'label' => 'I understand that nutrition and lifestyle coaching does not diagnose or treat medical conditions and does not replace care from a doctor or other qualified healthcare professional.'],
         'data_usage'         => ['required' => true,  'label' => 'I consent to my information being used to create, deliver and monitor my coaching plan, as explained in the Privacy Notice.'],
         'communication'      => ['required' => true,  'label' => 'I agree to receive coaching and service-related communication through the contact details I provided.'],

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use App\Traits\HasUuid;
+use App\Support\FormSchema;
 
 class Pathway extends Model
 {
@@ -24,6 +25,12 @@ class Pathway extends Model
     public function scopeActive($query)
     {
         return $query->where('status', 'Active');
+    }
+
+    /** Pathways whose protocol is female-only are not offered to male clients. */
+    public function isAvailableFor($gender): bool
+    {
+        return !(FormSchema::isMale($gender) && config('protocols.' . $this->protocol_key . '.female_only'));
     }
 
     public function getRouteKeyName()

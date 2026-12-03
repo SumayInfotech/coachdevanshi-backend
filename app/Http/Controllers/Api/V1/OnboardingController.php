@@ -43,6 +43,7 @@ class OnboardingController extends Controller
         if (!$answers && (int) $chapter === 1) {
             $answers = $this->profilePrefill($user);
         }
+        $answers = FormSchema::visibleAnswers($definition['fields'], $answers, $user->gender);
 
         return jsonResponse(true, __('api.onboarding_chapter_fetched'), [
             'chapter'      => (int) $chapter,
@@ -51,8 +52,8 @@ class OnboardingController extends Controller
             'total'        => count(config('onboarding.chapters')),
             'status'       => $saved?->status ?? 'pending',
             'completed_at' => $saved?->completed_at ? dateFormat($saved->completed_at) : null,
-            'fields'       => FormSchema::describe($definition['fields']),
-            'answers'      => $answers ?? (object) [],
+            'fields'       => FormSchema::describe(FormSchema::forGender($definition['fields'], $user->gender)),
+            'answers'      => $answers ?: (object) [],
         ]);
     }
 
@@ -72,7 +73,10 @@ class OnboardingController extends Controller
         $draft = filter_var($request->input('save_as_draft', false), FILTER_VALIDATE_BOOLEAN);
         $input = is_array($request->input('answers')) ? $request->input('answers') : $request->except(['lang', 'save_as_draft']);
 
-        [$answers, $error] = FormSchema::validate($definition['fields'], $input, $draft);
+        // Chapter 1 sets the gender, so it is checked against the gender being submitted
+        $gender = $chapter === 1 && array_key_exists('gender', $input) ? $input['gender'] : $user->gender;
+
+        [$answers, $error] = FormSchema::validate(FormSchema::forGender($definition['fields'], $gender), $input, $draft);
         if ($error) {
             return jsonResponse(false, $error);
         }
@@ -84,7 +88,11 @@ class OnboardingController extends Controller
         $record->save();
 
         if ($chapter === 1) {
+            $wasMale = FormSchema::isMale($user->gender);
             $this->syncProfile($user, $answers);
+            if ($user->gender && $wasMale !== FormSchema::isMale($user->gender)) {
+                $this->reopenIncompleteChapters($user);
+            }
         }
 
         // Finishing the last chapter completes onboarding. The consent step is optional: the app may skip it,
@@ -122,12 +130,13 @@ class OnboardingController extends Controller
         $chapters = [];
         foreach (config('onboarding.chapters') as $number => $definition) {
             $record = $saved[$number] ?? null;
+            $visible = FormSchema::visibleAnswers($definition['fields'], $record?->answers, $user->gender);
             $chapters[] = [
                 'chapter' => $number,
                 'title'   => $definition['title'],
                 'status'  => $record?->status ?? 'pending',
-                'answers' => $record?->answers ?? (object) [],
-                'summary' => FormSchema::present($definition['fields'], $record?->answers),
+                'answers' => $visible ?: (object) [],
+                'summary' => FormSchema::present(FormSchema::forGender($definition['fields'], $user->gender), $visible),
             ];
         }
 
@@ -200,13 +209,13 @@ class OnboardingController extends Controller
         foreach (config('onboarding.consents') as $key => $item) {
             $consentItems[] = [
                 'key'      => $key,
-                'label'    => $item['label'],
+                'label'    => FormSchema::consentLabel($item, $user->gender),
                 'required' => $item['required'],
                 'accepted' => (bool) ($consent?->{$key} ?? false),
             ];
         }
 
-        $pathway = $user->pathway_uuid ? Pathway()->where('uuid', $user->pathway_uuid)->first() : null;
+        $pathway = $user->selectedPathway();
         $protocol = $pathway
             ? UserPathwayProtocol()->where('user_uuid', $user->uuid)->where('pathway_uuid', $pathway->uuid)->first()
             : null;
@@ -224,6 +233,28 @@ class OnboardingController extends Controller
             'pathway'                 => $pathway ? new PathwayResource($pathway) : null,
             'protocol_status'         => $pathway?->protocol_key ? ($protocol?->status ?? 'pending') : null,
         ];
+    }
+
+    /**
+     * After a gender change, a completed chapter that now has an unanswered required gender-specific
+     * question goes back to in_progress so the app asks for it.
+     */
+    protected function reopenIncompleteChapters($user): void
+    {
+        $records = UserOnboardingChapter()->where('user_uuid', $user->uuid)->where('status', 'completed')->where('chapter', '!=', 1)->get();
+
+        foreach ($records as $record) {
+            $fields = config('onboarding.chapters.' . $record->chapter . '.fields', []);
+            $answers = FormSchema::visibleAnswers($fields, $record->answers, $user->gender) ?? [];
+
+            foreach (FormSchema::forGender($fields, $user->gender) as $key => $field) {
+                $genderSpecific = !empty($field['female_only']) || !empty($field['female_only_options']);
+                if ($genderSpecific && !empty($field['required']) && blank($answers[$key] ?? null)) {
+                    $record->update(['status' => 'in_progress', 'completed_at' => null]);
+                    break;
+                }
+            }
+        }
     }
 
     protected function nextPendingChapter($user): ?int

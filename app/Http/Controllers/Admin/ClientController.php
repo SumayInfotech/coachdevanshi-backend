@@ -181,12 +181,16 @@ class ClientController extends Controller
                 'title'        => $definition['title'],
                 'status'       => $record?->status ?? 'pending',
                 'completed_at' => $record?->completed_at,
-                'rows'         => $record ? FormSchema::present($definition['fields'], $record->answers) : [],
+                'rows'         => $record ? FormSchema::present(
+                    FormSchema::forGender($definition['fields'], $client->gender),
+                    FormSchema::visibleAnswers($definition['fields'], $record->answers, $client->gender)
+                ) : [],
             ];
         }
 
         $protocols = UserPathwayProtocol()->with('pathway')->where('user_uuid', $client->uuid)->latest('updated_at')->get()
-            ->map(function ($protocol) {
+            ->reject(fn ($protocol) => $protocol->pathway && !$protocol->pathway->isAvailableFor($client->gender))
+            ->map(function ($protocol) use ($client) {
                 $definition = $protocol->pathway?->protocol_key ? config('protocols.' . $protocol->pathway->protocol_key) : null;
 
                 return [
@@ -194,7 +198,10 @@ class ClientController extends Controller
                     'title'        => $definition['title'] ?? 'Protocol',
                     'status'       => $protocol->status,
                     'submitted_at' => $protocol->submitted_at,
-                    'rows'         => $definition ? FormSchema::present($definition['fields'], $protocol->answers) : [],
+                    'rows'         => $definition ? FormSchema::present(
+                        FormSchema::forGender($definition['fields'], $client->gender),
+                        FormSchema::visibleAnswers($definition['fields'], $protocol->answers, $client->gender)
+                    ) : [],
                 ];
             });
 

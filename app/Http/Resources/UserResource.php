@@ -47,7 +47,7 @@ class UserResource extends JsonResource
             'is_health_connected'   => (bool) $this->is_health_connected,
             'is_home_tour_completed'  => (bool) $this->is_home_tour_completed,
             'is_onboarding_completed' => (bool) $this->is_onboarding_completed,
-            'pathway_uuid'          => $this->pathway_uuid,
+            'pathway_uuid'          => $this->selectedPathwayUuid(),
             'created_at' => dateFormat($this->created_at),
             'updated_at' => dateFormat($this->updated_at),
         ];

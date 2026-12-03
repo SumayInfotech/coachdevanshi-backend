@@ -20,10 +20,16 @@ class PathwayController extends Controller
      */
     public function index()
     {
-        $pathways = Pathway()->active()->orderBy('sort_order')->get();
+        $user = auth()->user();
+        $all = Pathway()->active()->orderBy('sort_order')->get();
+        $pathways = $all->filter(fn ($pathway) => $pathway->isAvailableFor($user->gender));
 
         $groups = [];
         foreach (['core' => 'Core Coaching Tracks', 'hormonal' => 'Hormonal & Life-Stage Journeys', 'general' => 'General'] as $key => $title) {
+            // Leave out a section heading when gender filtering removed everything under it
+            if ($pathways->where('group', $key)->isEmpty() && $all->where('group', $key)->isNotEmpty()) {
+                continue;
+            }
             $groups[] = [
                 'group'    => $key,
                 'title'    => $title,
@@ -32,7 +38,7 @@ class PathwayController extends Controller
         }
 
         return jsonResponse(true, __('api.pathways_fetched'), [
-            'selected_pathway_uuid' => auth()->user()->pathway_uuid,
+            'selected_pathway_uuid' => $user->selectedPathwayUuid(),
             'groups'                => $groups,
         ]);
     }
@@ -46,7 +52,7 @@ class PathwayController extends Controller
             return jsonResponse(false, $validator->errors()->first());
         }
 
-        $pathway = Pathway()->active()->where('uuid', $request->pathway_uuid)->first();
+        $pathway = $this->findPathway($request->pathway_uuid);
         if (!$pathway) {
             return jsonResponse(false, __('api.pathway_not_found'), null, 404);
         }
@@ -70,7 +76,7 @@ class PathwayController extends Controller
      */
     public function protocol($uuid)
     {
-        $pathway = Pathway()->active()->where('uuid', $uuid)->first();
+        $pathway = $this->findPathway($uuid);
         if (!$pathway) {
             return jsonResponse(false, __('api.pathway_not_found'), null, 404);
         }
@@ -80,21 +86,23 @@ class PathwayController extends Controller
             return jsonResponse(false, __('api.protocol_not_available'));
         }
 
-        $saved = UserPathwayProtocol()->where('user_uuid', auth()->user()->uuid)->where('pathway_uuid', $pathway->uuid)->first();
+        $user = auth()->user();
+        $saved = UserPathwayProtocol()->where('user_uuid', $user->uuid)->where('pathway_uuid', $pathway->uuid)->first();
+        $answers = FormSchema::visibleAnswers($definition['fields'], $saved?->answers, $user->gender);
 
         return jsonResponse(true, __('api.protocol_fetched'), [
             'pathway'      => new PathwayResource($pathway),
             'title'        => $definition['title'],
             'status'       => $saved?->status ?? 'pending',
             'submitted_at' => $saved?->submitted_at ? dateFormat($saved->submitted_at) : null,
-            'fields'       => FormSchema::describe($definition['fields']),
-            'answers'      => $saved?->answers ?? (object) [],
+            'fields'       => FormSchema::describe(FormSchema::forGender($definition['fields'], $user->gender)),
+            'answers'      => $answers ?: (object) [],
         ]);
     }
 
     public function saveProtocol(Request $request, $uuid)
     {
-        $pathway = Pathway()->active()->where('uuid', $uuid)->first();
+        $pathway = $this->findPathway($uuid);
         if (!$pathway) {
             return jsonResponse(false, __('api.pathway_not_found'), null, 404);
         }
@@ -108,7 +116,7 @@ class PathwayController extends Controller
         $draft = filter_var($request->input('save_as_draft', false), FILTER_VALIDATE_BOOLEAN);
         $input = is_array($request->input('answers')) ? $request->input('answers') : $request->except(['lang', 'save_as_draft']);
 
-        [$answers, $error] = FormSchema::validate($definition['fields'], $input, $draft);
+        [$answers, $error] = FormSchema::validate(FormSchema::forGender($definition['fields'], $user->gender), $input, $draft);
         if ($error) {
             return jsonResponse(false, $error);
         }
@@ -123,7 +131,7 @@ class PathwayController extends Controller
         }
         $record->save();
 
-        if (!$user->pathway_uuid) {
+        if (!$user->selectedPathway()) {
             $user->update(['pathway_uuid' => $pathway->uuid]);
         }
 
@@ -139,5 +147,13 @@ class PathwayController extends Controller
             'status'       => $record->status,
             'submitted_at' => $record->submitted_at ? dateFormat($record->submitted_at) : null,
         ]);
+    }
+
+    /** An active pathway that applies to the logged-in client. */
+    protected function findPathway($uuid)
+    {
+        $pathway = Pathway()->active()->where('uuid', $uuid)->first();
+
+        return $pathway?->isAvailableFor(auth()->user()->gender) ? $pathway : null;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\City;
 use App\Models\OnboardingMaster;
 use App\Models\State;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -15,6 +16,8 @@ use Illuminate\Validation\Rule;
  * - describe(): field list with resolved options, sent to the app to render the form
  * - validate(): normalises + validates submitted answers, returns the cleaned answers
  * - present():  label/value rows used by the admin panel to display saved answers
+ *
+ * Pass field lists through forGender() (and saved answers through visibleAnswers()) before the above.
  */
 class FormSchema
 {
@@ -23,6 +26,142 @@ class FormSchema
 
     /** Cache owner: the cache is dropped when a new application instance boots (tests, long-running processes) */
     protected static ?int $cacheOwner = null;
+
+    /**
+     * Only an explicit "male" hides anything. Female, "prefer not to answer" and a gender
+     * not yet answered see every field.
+     */
+    public static function isMale($gender): bool
+    {
+        return is_string($gender) && strtolower(trim($gender)) === 'male';
+    }
+
+    /**
+     * The field list that applies to a client of this gender.
+     */
+    public static function forGender(array $fields, $gender): array
+    {
+        if (!self::isMale($gender)) {
+            return $fields;
+        }
+
+        $out = [];
+        foreach ($fields as $key => $field) {
+            if (!empty($field['female_only'])) {
+                continue;
+            }
+            if (!empty($field['female_only_options'])) {
+                if (isset($field['options'])) {
+                    $field['options'] = array_diff_key($field['options'], array_flip($field['female_only_options']));
+                } else {
+                    $field['hidden_titles'] = $field['female_only_options'];
+                }
+            }
+            if (!empty($field['fields'])) {
+                $field['fields'] = self::forGender($field['fields'], $gender);
+            }
+            $out[$key] = $field;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Saved answers without the fields and options that don't apply to this gender.
+     * Takes the unfiltered field list. Only the output changes, not the stored answers.
+     */
+    public static function visibleAnswers(array $fields, ?array $answers, $gender): ?array
+    {
+        if ($answers === null || !self::isMale($gender)) {
+            return $answers;
+        }
+        self::loadMasters($fields);
+
+        foreach ($fields as $key => $field) {
+            if (!isset($answers[$key])) {
+                if (!empty($field['female_only'])) {
+                    unset($answers[$key]);
+                }
+                continue;
+            }
+            $value = $answers[$key];
+
+            if (!empty($field['female_only'])) {
+                unset($answers[$key]);
+            } elseif (!empty($field['female_only_options'])) {
+                $hidden = self::femaleOnlyValues($field);
+                $kept = array_values(array_diff((array) $value, $hidden));
+                if (is_array($value) && ($kept || !$value)) {
+                    $answers[$key] = $kept;
+                } elseif (!$kept) {
+                    unset($answers[$key]);
+                }
+            } elseif ($field['type'] === 'group' && is_array($value)) {
+                $answers[$key] = self::visibleAnswers($field['fields'], $value, $gender);
+            } elseif ($field['type'] === 'repeater' && is_array($value)) {
+                $answers[$key] = array_map(
+                    fn ($item) => is_array($item) ? self::visibleAnswers($field['fields'], $item, $gender) : $item,
+                    $value
+                );
+            }
+        }
+
+        return $answers;
+    }
+
+    /**
+     * onboarding_masters rows without the ones only used by female-only fields or options.
+     */
+    public static function mastersForGender(Collection $masters, array $fields, $gender): Collection
+    {
+        if (!self::isMale($gender)) {
+            return $masters;
+        }
+
+        foreach ($fields as $field) {
+            if (empty($field['master'])) {
+                continue;
+            }
+            $masters = $masters->reject(fn ($master) => $master->category === $field['master']
+                && (!empty($field['female_only']) || self::titleIn($master->title, $field['female_only_options'] ?? [])));
+        }
+
+        return $masters->values();
+    }
+
+    public static function consentLabel(array $consent, $gender): string
+    {
+        return self::isMale($gender) ? ($consent['male_label'] ?? $consent['label']) : $consent['label'];
+    }
+
+    /** Stored values (inline option keys or master uuids) of a field's female-only options. */
+    protected static function femaleOnlyValues(array $field): array
+    {
+        if (isset($field['options'])) {
+            return array_map('strval', $field['female_only_options']);
+        }
+
+        return (self::$masters[$field['master']] ?? collect())
+            ->filter(fn ($master) => self::titleIn($master->title, $field['female_only_options']))
+            ->pluck('uuid')
+            ->all();
+    }
+
+    protected static function titleIn(?string $title, array $titles): bool
+    {
+        $normalize = fn ($value) => mb_strtolower(trim((string) $value));
+
+        return in_array($normalize($title), array_map($normalize, $titles), true);
+    }
+
+    /** Master rows a field currently offers and accepts. */
+    protected static function offeredMasters(array $field): Collection
+    {
+        return (self::$masters[$field['master']] ?? collect())
+            ->where('status', 'Active')
+            ->reject(fn ($master) => self::titleIn($master->title, $field['hidden_titles'] ?? []))
+            ->values();
+    }
 
     /**
      * Validate answers against the schema.
@@ -319,7 +458,7 @@ class FormSchema
                 continue;
             }
 
-            $valid = (self::$masters[$field['master']] ?? collect())->where('status', 'Active')->pluck('uuid')->all();
+            $valid = self::offeredMasters($field)->pluck('uuid')->all();
             foreach ((array) $value as $selected) {
                 if (!in_array($selected, $valid, true)) {
                     return __('api.invalid_option_selected', ['field' => strtolower($field['label'] ?? formatName($key))]);
@@ -361,8 +500,7 @@ class FormSchema
                 ->all();
         }
 
-        return (self::$masters[$field['master']] ?? collect())
-            ->where('status', 'Active')
+        return self::offeredMasters($field)
             ->map(fn ($master) => [
                 'value'       => $master->uuid,
                 'label'       => $master->title,

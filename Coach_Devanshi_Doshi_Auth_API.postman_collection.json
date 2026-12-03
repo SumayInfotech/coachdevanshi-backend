@@ -694,7 +694,8 @@
                                     "});",
                                     "var json = pm.response.json();",
                                     "if (json.success) {",
-                                    "}"
+                                    "}",
+                                    "try { var u = pm.response.json().data; u = (u.user || u).uuid; if (u) { pm.collectionVariables.set(\"user_uuid\", u); } } catch (e) {}"
                                 ],
                                 "type": "text/javascript"
                             }
@@ -5464,6 +5465,80 @@
                             ]
                         },
                         "description": "Unread coach / system messages."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Socket Channel Auth (Pusher)",
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// Needs the logged-in client uuid; skip when none was captured.",
+                                    "if (!pm.collectionVariables.get(\"user_uuid\")) { pm.execution.skipRequest(); }"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"socket auth answers 200\", function () {",
+                                    "    pm.response.to.have.status(200);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "auth": {
+                            "type": "bearer",
+                            "bearer": [
+                                {
+                                    "key": "token",
+                                    "value": "{{auth_token}}",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/api/v1/broadcasting/auth",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "broadcasting",
+                                "auth"
+                            ]
+                        },
+                        "description": "Signs the app subscription to private-chat.{user_uuid}. Returns {\"auth\": \"...\"} when Pusher is configured, an empty 200 otherwise.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"channel_name\": \"private-chat.{{user_uuid}}\",\n    \"socket_id\": \"123.456\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
                     },
                     "response": []
                 }

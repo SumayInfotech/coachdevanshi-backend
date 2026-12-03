@@ -11,6 +11,7 @@ use Spatie\Permission\Traits\HasRoles;
 use App\Traits\HasUuid;
 use Laravel\Passport\HasApiTokens;
 use App\Notifications\CustomResetPassword;
+use App\Support\FormSchema;
 
 class User extends Authenticatable
 {
@@ -121,6 +122,20 @@ class User extends Authenticatable
     public function pathway()
     {
         return $this->belongsTo(Pathway::class, 'pathway_uuid', 'uuid');
+    }
+
+    /** The chosen pathway; null when none is chosen or it doesn't apply to the client's gender. */
+    public function selectedPathway(): ?Pathway
+    {
+        $pathway = $this->pathway_uuid ? Pathway::where('uuid', $this->pathway_uuid)->first() : null;
+
+        return $pathway?->isAvailableFor($this->gender) ? $pathway : null;
+    }
+
+    /** pathway_uuid as the app should see it. The stored choice is kept in case the gender changes back. */
+    public function selectedPathwayUuid(): ?string
+    {
+        return FormSchema::isMale($this->gender) ? $this->selectedPathway()?->uuid : $this->pathway_uuid;
     }
 
     public function pathwayProtocols()

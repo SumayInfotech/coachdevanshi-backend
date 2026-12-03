@@ -6,6 +6,7 @@
 |--------------------------------------------------------------------------
 | Each pathway (pathways.protocol_key) unlocks one of these forms after onboarding.
 | Same field format as config/onboarding.php (see App\Support\FormSchema).
+| 'female_only' => true on a protocol hides it, and any pathway using it, from male clients.
 */
 
 $habitScale = [
@@ -47,7 +48,7 @@ return [
                 'weekly'         => 'Weekly',
                 'periodic'       => 'Periodic flare-ups',
             ]],
-            'symptom_peak_timing' => ['label' => 'When are symptoms usually strongest?', 'type' => 'multi', 'required' => true, 'options' => [
+            'symptom_peak_timing' => ['label' => 'When are symptoms usually strongest?', 'type' => 'multi', 'required' => true, 'female_only_options' => ['menstrual_cycle'], 'options' => [
                 'immediately_after_eating' => 'Immediately after eating',
                 'within_1_2_hours'         => 'Within 1-2 hours',
                 'by_evening'               => 'By evening',
@@ -134,6 +135,7 @@ return [
 
     'new_moms' => [
         'title'  => 'Rooted Recovery for New Moms',
+        'female_only' => true,
         'fields' => [
             'delivery_date'          => ['label' => 'Date of delivery', 'type' => 'date', 'required' => true],
             'delivery_type'          => ['label' => 'Type of delivery', 'type' => 'single', 'required' => true, 'options' => [
@@ -182,6 +184,7 @@ return [
 
     'reproductive' => [
         'title'  => 'Reproductive Life Stage Modules',
+        'female_only' => true,
         'fields' => [
             'avg_cycle_length'       => ['label' => 'Average cycle length', 'type' => 'text'],
             'cycle_length_not_sure'  => ['label' => 'Not sure of cycle length', 'type' => 'boolean'],

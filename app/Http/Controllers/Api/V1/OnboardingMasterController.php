@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OnboardingMasterResource;
 use App\Models\OnboardingMaster;
+use App\Support\FormSchema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -41,6 +42,8 @@ class OnboardingMasterController extends Controller
             ->orderBy('sort_order', 'asc')
             ->get();
 
+        $fields = array_merge(...array_column(config('onboarding.chapters'), 'fields'));
+        $masters = FormSchema::mastersForGender($masters, $fields, auth()->user()?->gender);
 
         $grouped = [];
         foreach ($categories as $slug) {

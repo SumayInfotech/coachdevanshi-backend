@@ -67,7 +67,7 @@ class SendCheckinReminders extends Command
 
         // Pathway protocol still pending
         if ($user->pathway_uuid && $now->hour >= (int) config('tracking.weekly_reminder_hour')) {
-            $pathway = Pathway()->where('uuid', $user->pathway_uuid)->first();
+            $pathway = $user->selectedPathway();
             $submitted = UserPathwayProtocol()->where('user_uuid', $user->uuid)->where('pathway_uuid', $user->pathway_uuid)->where('status', 'submitted')->exists();
             if ($pathway && $pathway->protocol_key && !$submitted) {
                 $sent += (int) (bool) notifyUser($user, 'protocol_pending',

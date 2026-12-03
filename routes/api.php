@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\ProgressController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ChatController;
+use Illuminate\Broadcasting\BroadcastController;
 
 Route::prefix('v1')->group(function () {
 
@@ -148,5 +149,7 @@ Route::prefix('v1')->group(function () {
         Route::get('chat/messages', [ChatController::class, 'index']);
         Route::post('chat/messages', [ChatController::class, 'send']);
         Route::get('chat/unread-count', [ChatController::class, 'unreadCount']);
+        // Signs the app's subscription to its private chat channel (Pusher response, not the API envelope)
+        Route::post('broadcasting/auth', [BroadcastController::class, 'authenticate']);
     });
 });

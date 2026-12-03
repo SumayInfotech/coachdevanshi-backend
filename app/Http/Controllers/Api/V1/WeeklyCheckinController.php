@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\V1\Concerns\HandlesTrackingInput;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\WeeklyCheckinResource;
+use App\Support\FormSchema;
 use App\Support\Journey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -22,6 +23,9 @@ class WeeklyCheckinController extends Controller
         'self_confidence', 'last_period_start', 'cycle_day', 'cycle_notes', 'cravings_level', 'cravings_notes',
         'travelled', 'travel_notes', 'wins', 'proud_moments', 'struggles', 'notes', 'extra',
     ];
+
+    /** Not saved for male clients. */
+    protected const CYCLE_FIELDS = ['last_period_start', 'cycle_day', 'cycle_notes'];
 
     public function __construct(Request $request)
     {
@@ -96,7 +100,8 @@ class WeeklyCheckinController extends Controller
         $checkin = WeeklyCheckin()->where('user_uuid', $user->uuid)->whereDate('record_date', $date)->first()
             ?? WeeklyCheckin()->newInstance(['user_uuid' => $user->uuid, 'record_date' => $date]);
 
-        $checkin->fill($this->presentInput($request, self::FIELDS));
+        $fields = FormSchema::isMale($user->gender) ? array_values(array_diff(self::FIELDS, self::CYCLE_FIELDS)) : self::FIELDS;
+        $checkin->fill($this->presentInput($request, $fields));
         if ($request->has('is_baseline')) {
             $checkin->is_baseline = (bool) $request->is_baseline;
         } elseif (!$checkin->exists) {
