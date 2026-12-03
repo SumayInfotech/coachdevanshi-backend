@@ -100,15 +100,32 @@
             }
         });
         navigator.serviceWorker.register("{{ route('admin.chat.service-worker') }}")
+            .then(whenActive)
             .then(function (registration) {
                 return messaging.getToken({ vapidKey: webPush.vapidKey, serviceWorkerRegistration: registration });
             })
             .then(function (token) {
-                if (!token) return;
+                if (!token) throw new Error('Firebase returned no token');
                 return $.post("{{ route('admin.chat.web-push-token') }}", { _token: csrf, fcm_token: token })
-                    .done(function () { pushActive = true; });
+                    .then(function () { pushActive = true; });
             })
-            .catch(function (error) { console.warn('Browser push not available:', error); });
+            .catch(function (error) {
+                console.warn('Browser push not available:', error);
+                window.showToast?.('warning', 'Notifications with the panel closed could not be set up. See the browser console.');
+            });
+    }
+
+    // On a first visit the worker is still installing, and subscribing then fails ("no active Service Worker").
+    function whenActive(registration) {
+        const worker = registration.installing || registration.waiting;
+        if (registration.active || !worker) return registration;
+
+        return new Promise(function (resolve, reject) {
+            worker.addEventListener('statechange', function () {
+                if (worker.state === 'activated') resolve(registration);
+                if (worker.state === 'redundant') reject(new Error('Service worker failed to install'));
+            });
+        });
     }
 
     if ((socket || webPush) && window.Notification) {
