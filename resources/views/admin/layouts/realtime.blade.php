@@ -107,7 +107,10 @@
             .then(function (token) {
                 if (!token) throw new Error('Firebase returned no token');
                 return $.post("{{ route('admin.chat.web-push-token') }}", { _token: csrf, fcm_token: token })
-                    .then(function () { pushActive = true; });
+                    .then(function () {
+                        pushActive = true;
+                        console.info('Browser push registered for this browser.');
+                    });
             })
             .catch(function (error) {
                 console.warn('Browser push not available:', error);

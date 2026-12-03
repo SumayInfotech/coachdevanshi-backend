@@ -46,6 +46,8 @@ class ChatRealtime
             $tokens = UserFcmToken()->whereIn('user_uuid', $adminUuids)->where('device_type', 'web')
                 ->pluck('fcm_token')->all();
             if (!$tokens) {
+                Log::info('Coach push skipped: no coach browser is registered.', ['message_uuid' => $message->uuid]);
+
                 return;
             }
 
