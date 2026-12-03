@@ -28,6 +28,7 @@ class ClientController extends Controller
     private $editPermission;
     private $chatPermission;
     private $viewPaymentPermission;
+    private $editAmountPermission;
 
     public function __construct()
     {
@@ -35,6 +36,7 @@ class ClientController extends Controller
         $this->editPermission = hasPermission('edit_client');
         $this->chatPermission = hasPermission('chat_client');
         $this->viewPaymentPermission = hasPermission('view_payment');
+        $this->editAmountPermission = hasPermission('edit_plan_amount');
 
         view()->share([
             'viewPrefix'     => $this->viewPrefix,
@@ -42,9 +44,11 @@ class ClientController extends Controller
             'editPermission' => $this->editPermission,
             'chatPermission' => $this->chatPermission,
             'viewPaymentPermission'   => $this->viewPaymentPermission,
-            'addPaymentPermission'    => hasPermission('add_payment'),
-            'editPaymentPermission'   => hasPermission('edit_payment'),
-            'deletePaymentPermission' => hasPermission('delete_payment'),
+            'addPaymentPermission'    => $this->viewPaymentPermission && hasPermission('add_payment'),
+            'editPaymentPermission'   => $this->viewPaymentPermission && hasPermission('edit_payment'),
+            'deletePaymentPermission' => $this->viewPaymentPermission && hasPermission('delete_payment'),
+            'editAmountPermission'    => $this->editAmountPermission,
+            'viewAmountPermission'    => canViewPlanAmount(),
         ]);
     }
 
@@ -61,7 +65,7 @@ class ClientController extends Controller
 
     /**
      * CSV of the clients matching the list filters (pathway, onboarding, attention, status, plan_status, search).
-     * Payment columns are included only for admins with view_payment.
+     * Currency and plan amount need view_payment or edit_plan_amount; paid and balance need view_payment.
      */
     public function export(Request $request)
     {
@@ -80,6 +84,7 @@ class ClientController extends Controller
         )->orderByDesc('created_at');
 
         $withPayments = $this->viewPaymentPermission;
+        $withAmount = canViewPlanAmount();
         $totalChapters = count(config('onboarding.chapters'));
         $count = (clone $query)->count();
 
@@ -87,17 +92,20 @@ class ClientController extends Controller
 
         $headings = ['First name', 'Last name', 'Email', 'Phone code', 'Mobile', 'Account status', 'Pathway', 'Onboarding',
             'Plan', 'Plan status', 'Plan start', 'Plan end', 'Days left'];
+        if ($withAmount) {
+            array_push($headings, 'Currency', 'Plan amount');
+        }
         if ($withPayments) {
-            array_push($headings, 'Currency', 'Plan amount', 'Paid', 'Balance due');
+            array_push($headings, 'Paid', 'Balance due');
         }
         array_push($headings, 'Renewal requested', 'Unread messages', 'City', 'State', 'Country', 'Time zone', 'Joined');
 
-        return response()->streamDownload(function () use ($query, $headings, $withPayments, $totalChapters) {
+        return response()->streamDownload(function () use ($query, $headings, $withAmount, $withPayments, $totalChapters) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows names and ₹ correctly
             fputcsv($out, $headings);
 
-            $query->lazy(500)->each(function ($client) use ($out, $withPayments, $totalChapters) {
+            $query->lazy(500)->each(function ($client) use ($out, $withAmount, $withPayments, $totalChapters) {
                 $plan = $client->activePlan ?? $client->latestPlan;
                 if ($plan && $withPayments) {
                     $plan->loadSum(['payments as paid_total' => fn ($q) => $q->where('status', 'Paid')], 'amount');
@@ -118,10 +126,11 @@ class ClientController extends Controller
                     $plan?->end_date->toDateString() ?? '',
                     $plan && $plan->status === 'Active' ? $plan->days_left : '',
                 ];
+                if ($withAmount) {
+                    array_push($row, $plan->currency ?? '', $plan?->total_amount ?? '');
+                }
                 if ($withPayments) {
                     array_push($row,
-                        $plan->currency ?? '',
-                        $plan?->total_amount ?? '',
                         $plan ? number_format($plan->amount_paid, 2, '.', '') : '',
                         $plan && !is_null($plan->balance_due) ? number_format($plan->balance_due, 2, '.', '') : ''
                     );
@@ -230,10 +239,8 @@ class ClientController extends Controller
             'duration_months' => ['required_without:end_date', 'nullable', 'integer', 'between:1,24'],
             'start_date'      => ['required', 'date'],
             'end_date'        => ['nullable', 'date', 'after:start_date'],
-            'total_amount'    => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
-            'currency'        => ['nullable', Rule::in(array_keys(config('payments.currencies')))],
             'notes'           => ['nullable', 'string', 'max:2000'],
-        ]);
+        ] + $this->amountRules('nullable'));
 
         $start = Carbon::parse($request->start_date);
         $end = $request->end_date ? Carbon::parse($request->end_date) : $start->copy()->addMonths((int) $request->duration_months)->subDay();
@@ -245,8 +252,8 @@ class ClientController extends Controller
             'duration_months' => $request->duration_months ?: null,
             'start_date'      => $start->toDateString(),
             'end_date'        => $end->toDateString(),
-            'total_amount'    => $request->filled('total_amount') ? $request->total_amount : null,
-            'currency'        => $request->currency ?: config('payments.default_currency'),
+            'total_amount'    => $this->editAmountPermission && $request->filled('total_amount') ? $request->total_amount : null,
+            'currency'        => ($this->editAmountPermission ? $request->currency : null) ?: config('payments.default_currency'),
             'status'          => 'Active',
             'notes'           => $request->notes,
             'created_by_uuid' => auth()->user()->uuid,
@@ -278,15 +285,17 @@ class ClientController extends Controller
             'start_date'      => ['sometimes', 'required', 'date'],
             'end_date'        => ['sometimes', 'required', 'date', 'after_or_equal:' . ($request->start_date ?: $plan->start_date->toDateString())],
             'status'          => ['sometimes', 'required', 'in:Active,Expired,Cancelled'],
-            'total_amount'    => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
-            'currency'        => ['sometimes', 'required', Rule::in(array_keys(config('payments.currencies')))],
             'notes'           => ['nullable', 'string', 'max:2000'],
-        ]);
+        ] + $this->amountRules('sometimes', 'required'));
 
         $old = $plan->only('title', 'pathway_uuid', 'start_date', 'end_date', 'status', 'total_amount', 'currency', 'notes');
-        $data = $request->only('title', 'start_date', 'end_date', 'status', 'currency');
-        if ($request->has('total_amount')) {
-            $data['total_amount'] = $request->filled('total_amount') ? $request->total_amount : null;
+        $data = $request->only('title', 'start_date', 'end_date', 'status');
+        // Without edit_plan_amount the stored price and currency are never touched.
+        if ($this->editAmountPermission) {
+            $data += $request->only('currency');
+            if ($request->has('total_amount')) {
+                $data['total_amount'] = $request->filled('total_amount') ? $request->total_amount : null;
+            }
         }
         if ($request->has('pathway_uuid')) {
             $data['pathway_uuid'] = $request->pathway_uuid ?: $plan->pathway_uuid;
@@ -425,6 +434,21 @@ class ClientController extends Controller
         );
 
         return response()->json(['success' => true, 'message' => 'Message sent.']);
+    }
+
+    /**
+     * Price fields are only validated (and saved) with edit_plan_amount; otherwise they are ignored.
+     */
+    private function amountRules(string ...$currencyPresence): array
+    {
+        if (!$this->editAmountPermission) {
+            return [];
+        }
+
+        return [
+            'total_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'currency'     => [...$currencyPresence, Rule::in(array_keys(config('payments.currencies')))],
+        ];
     }
 
     protected function authorizeEdit(): void

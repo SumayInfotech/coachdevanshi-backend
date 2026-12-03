@@ -650,6 +650,17 @@ if (!function_exists('filesPayload')) {
     }
 }
 
+if (!function_exists('canViewPlanAmount')) {
+    /**
+     * Whether the logged-in admin may see plan prices: they manage them (edit_plan_amount), or they
+     * see payments, which only make sense next to the price. Paid / balance need view_payment.
+     */
+    function canViewPlanAmount(): bool
+    {
+        return hasPermission('view_payment') || hasPermission('edit_plan_amount');
+    }
+}
+
 if (!function_exists('formatMoney')) {
     /**
      * "₹15,000.00" style label for plan amounts and payments (symbols in config/payments.php).

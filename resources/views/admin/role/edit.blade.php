@@ -87,48 +87,7 @@
                         </div>
 
                         <!-- Permission Table -->
-                        <div class="table-responsive">
-                            <table class="table table-bordered">
-                                <thead>
-                                    <tr>
-                                        <th>{{ __('roles.permission_group') }}</th>
-                                        <th class="text-center">{{ __('roles.allow_all') }}</th>
-                                        <th class="text-center">{{ __('roles.create') }}</th>
-                                        <th class="text-center">{{ __('roles.edit') }}</th>
-                                        <th class="text-center">{{ __('roles.view') }}</th>
-                                        <th class="text-center">{{ __('roles.delete') }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                @foreach($permissions as $group => $groupPermissions)
-                                    @php
-                                        $rolePermissions = $role->permissions->pluck('name')->toArray();
-                                    @endphp
-                                    <tr>
-                                        <td>{{ ucfirst(str_replace('_', ' ', $group)) }}</td>
-
-                                        <!-- Group Select All -->
-                                        <td class="text-center">
-                                            <input type="checkbox"
-                                                   class="form-check-input group-select-all"
-                                                   data-group="{{ $group }}">
-                                        </td>
-
-                                        @foreach($groupPermissions as $permission)
-                                            <td class="text-center">
-                                                <input type="checkbox"
-                                                       name="permissions[]"
-                                                       value="{{ $permission->name }}"
-                                                       class="form-check-input permission-checkbox"
-                                                       data-group="{{ $group }}"
-                                                       {{ in_array($permission->name, $rolePermissions) ? 'checked' : '' }}>
-                                            </td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                                </tbody>
-                            </table>
-                        </div>
+                        @include('admin.role.partials.permissions', ['selected' => $role->permissions->pluck('name')->toArray()])
 
                         <!-- Permission Error -->
                         <div class="text-danger mt-2" id="permissionError" style="display:none;">

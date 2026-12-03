@@ -148,13 +148,14 @@
                             <h5 class="mb-3">Plans</h5>
                             <div class="table-responsive">
                                 <table class="table table-bordered align-middle">
-                                    <thead class="bg-light"><tr><th>Plan</th><th>Start</th><th>End</th><th>{{ __('payments.amount') }}</th><th>Days left</th><th>Status</th>@if($editPermission)<th></th>@endif</tr></thead>
+                                    <thead class="bg-light"><tr><th>Plan</th><th>Start</th><th>End</th>@if($viewAmountPermission)<th>{{ __('payments.amount') }}</th>@endif<th>Days left</th><th>Status</th>@if($editPermission)<th></th>@endif</tr></thead>
                                     <tbody>
                                     @forelse($plans as $plan)
                                         <tr>
                                             <td>{{ $plan->title }}<div class="small text-muted">{{ $plan->pathway->title ?? '' }}{{ $plan->duration_months ? ' · ' . $plan->duration_months . 'M' : '' }}</div></td>
                                             <td class="text-nowrap">{{ $plan->start_date->format('d M Y') }}</td>
                                             <td class="text-nowrap">{{ $plan->end_date->format('d M Y') }}</td>
+                                            @if($viewAmountPermission)
                                             <td class="text-nowrap">
                                                 @if(is_null($plan->total_amount))
                                                     <span class="text-muted">{{ __('payments.not_set') }}</span>
@@ -169,6 +170,7 @@
                                                     @endif
                                                 @endif
                                             </td>
+                                            @endif
                                             <td>{{ $plan->status === 'Active' ? $plan->days_left : '-' }}</td>
                                             <td><span class="badge {{ $statusBadge($plan->status) }}">{{ $plan->status }}</span></td>
                                             @if($editPermission)
@@ -190,7 +192,7 @@
                                             @endif
                                         </tr>
                                     @empty
-                                        <tr><td colspan="{{ $editPermission ? 7 : 6 }}" class="text-center text-muted">No plans assigned yet.</td></tr>
+                                        <tr><td colspan="{{ 5 + (int) $viewAmountPermission + (int) $editPermission }}" class="text-center text-muted">No plans assigned yet.</td></tr>
                                     @endforelse
                                     </tbody>
                                 </table>
@@ -239,6 +241,7 @@
                                                             @endforeach
                                                         </select>
                                                     </div>
+                                                    @if($editAmountPermission)
                                                     <div class="col-md-6">
                                                         <label class="form-label">{{ __('payments.total_amount') }}</label>
                                                         <div class="input-group">
@@ -251,6 +254,7 @@
                                                         </div>
                                                         <small class="text-muted">{{ __('payments.total_hint') }}</small>
                                                     </div>
+                                                    @endif
                                                     <div class="col-12">
                                                         <label class="form-label">Internal notes</label>
                                                         <textarea name="notes" rows="2" class="form-control">{{ $plan->notes }}</textarea>
@@ -301,6 +305,7 @@
                                                 <input type="date" name="end_date" class="form-control" value="{{ old('end_date') }}">
                                                 <small class="text-muted">Leave empty to use the duration.</small>
                                             </div>
+                                            @if($editAmountPermission)
                                             <div class="col-md-6">
                                                 <label class="form-label">{{ __('payments.total_amount') }}</label>
                                                 <div class="input-group">
@@ -313,6 +318,7 @@
                                                 </div>
                                                 <small class="text-muted">{{ __('payments.total_hint') }}</small>
                                             </div>
+                                            @endif
                                             <div class="col-12">
                                                 <label class="form-label">Internal notes</label>
                                                 <textarea name="notes" rows="2" class="form-control">{{ old('notes') }}</textarea>

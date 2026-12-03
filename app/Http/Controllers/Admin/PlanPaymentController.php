@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 /**
  * Payments the coach records against a client's plan (shown on the client page, "Payments" tab).
  * Plans are paid outside the app, so every payment is entered manually.
+ * Every action needs view_client and view_payment on top of its own add / edit / delete permission.
  */
 class PlanPaymentController extends Controller
 {
@@ -24,9 +25,11 @@ class PlanPaymentController extends Controller
 
     public function __construct()
     {
-        $this->addPermission = hasPermission('add_payment');
-        $this->editPermission = hasPermission('edit_payment');
-        $this->deletePermission = hasPermission('delete_payment');
+        $canView = hasPermission('view_client') && hasPermission('view_payment');
+
+        $this->addPermission = $canView && hasPermission('add_payment');
+        $this->editPermission = $canView && hasPermission('edit_payment');
+        $this->deletePermission = $canView && hasPermission('delete_payment');
     }
 
     public function store(Request $request, $uuid)

@@ -75,7 +75,11 @@ class SyncPermissions extends Command
             ['name' => 'edit_client', 'display_name' => 'Manage Client Plans & Notes', 'group_name' => 'client_management'],
             ['name' => 'chat_client', 'display_name' => 'Chat With Client', 'group_name' => 'client_management'],
 
-            //Client Payment Management (plan payments recorded on the client page)
+            //Plan Amount (price and currency when assigning or editing a client's plan)
+            ['name' => 'edit_plan_amount', 'display_name' => 'Manage Plan Amount', 'group_name' => 'plan_amount_management'],
+
+            //Client Payment Management (plan payments recorded on the client page).
+            //add / edit / delete only work together with view_payment.
             ['name' => 'add_payment', 'display_name' => 'Add Plan Payment', 'group_name' => 'payment_management'],
             ['name' => 'edit_payment', 'display_name' => 'Edit Plan Payment', 'group_name' => 'payment_management'],
             ['name' => 'view_payment', 'display_name' => 'View Plan Payments', 'group_name' => 'payment_management'],

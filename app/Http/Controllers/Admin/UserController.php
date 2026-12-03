@@ -330,9 +330,26 @@ class UserController extends Controller
         $activity = ActivityLog::findOrFail($id);
 
         return response()->json([
-            'old' => $activity->properties['old'] ?? [],
-            'new' => $activity->properties['new'] ?? [],
+            'old' => $this->visibleChanges($activity, 'old'),
+            'new' => $this->visibleChanges($activity, 'new'),
         ]);
+    }
+
+    /**
+     * Payment records and plan prices logged here follow the same permissions as the client page.
+     */
+    private function visibleChanges($activity, string $key): array
+    {
+        $changes = collect($activity->properties[$key] ?? [])->all();
+
+        if ($activity->log_name === 'Client Payment') {
+            return hasPermission('view_payment') ? $changes : [];
+        }
+        if ($activity->log_name === 'Client' && !canViewPlanAmount()) {
+            unset($changes['total_amount'], $changes['currency']);
+        }
+
+        return $changes;
     }
 
     public function updateLanguage(Request $request) {

@@ -58,6 +58,7 @@ return [
     'permission_group'        => 'Gruppo Permessi',
     'allow_all'               => 'Consenti Tutti',
     'permission_required'     => 'Seleziona almeno un permesso.',
+    'other'                   => 'Altro',
 
 
     /*

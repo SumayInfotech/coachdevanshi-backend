@@ -60,6 +60,7 @@ return [
     'permission_group'        => 'Permission Group',
     'allow_all'               => 'Allow All',
     'permission_required'     => 'Please select at least one permission.',
+    'other'                   => 'Other',
 
     /*
     |--------------------------------------------------------------------------
